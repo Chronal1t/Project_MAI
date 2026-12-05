@@ -26,8 +26,6 @@ int type_to_code(int Arg1)
         return 2;
     case 2:
         return 1;
-    case 3:
-        return 3;
     case 4:
         return 2;
     case 5:
@@ -41,7 +39,7 @@ int type_to_code(int Arg1)
     }//switch
 }//type_to_code
 
-int translate_to_number(std::string Arg1)
+int translate_to_number(string Arg1)
 {
     if (Arg1 == "id")
     {
@@ -54,10 +52,6 @@ int translate_to_number(std::string Arg1)
     if (Arg1 == "priority")
     {
         return 2;
-    }// if
-    if (Arg1 == "status")
-    {
-        return 3;
     }// if
     if (Arg1 == "deadline")
     {
@@ -90,10 +84,12 @@ int getattr_int(Task &Arg1, int Arg2)
         return Arg1.id_human;
     case 6:
         return Arg1.id_team;
+    case 7:
+        return Arg1.addiction_id;
     }//switch
 }//getattr_int
 
-std::string getattr_string(Task &Arg1, int Arg2)
+string getattr_string(Task &Arg1, int Arg2)
 {
     switch (Arg2)
     {
@@ -104,188 +100,239 @@ std::string getattr_string(Task &Arg1, int Arg2)
     }//switch
 }//getattr_string
 
-bool getattr_bool(Task &Arg1, int Arg2)
-{
-    return Arg1.status;
-}//bool getattr_bool
 
-int Partition(Task* Arg1, string Arg2, int Arg3, int Arg4, bool Arg5)
+
+/*************************************************************************************
+*                               Q U I C K  S O R T                                   *
+*************************************************************************************/
+
+
+
+void QuickSort(Task* Arg1, string Arg2, int Arg3, bool Arg4)
 {
-    Task pivot = Arg1[(Arg3+Arg4)/2];
-    SWAP(Arg1, (Arg3+Arg4)/2, Arg4);
-    int q = Arg3;
     int number = translate_to_number(Arg2);
     int type = type_to_code(number);
-    if(Arg5)
-    {
-        for (int u = Arg3; u < Arg4; u++)
-        {
-            switch (type)
-            {
-            case 1 :
-                if (getattr_int(Arg1[u], number) <= getattr_int(pivot, number))
-                {
-                    SWAP(Arg1, q, u);
-                    q++;
-                }// if
-                break;
-            case 2 :
-                if (getattr_string(Arg1[u], number) <= getattr_string(pivot, number))
-                {
-                    SWAP(Arg1, q, u);
-                    q++;
-                }// if
-                break;
-            case 3 :
-                if (getattr_bool(Arg1[u], number) <= getattr_bool(pivot, number))
-                {
-                    SWAP(Arg1, q, u);
-                    q++;
-                }// if
-                break;
-            }//switch
-        }// for u
-    }//if
-    else
-    {
-        for (int u = Arg3; u < Arg4; u++)
-        {
-            switch (type)
-            {
-            case 1 :
-                if (getattr_int(Arg1[u], number) >= getattr_int(pivot, number))
-                {
-                    SWAP(Arg1, q, u);
-                    q++;
-                }// if
-                break;
-            case 2 :
-                if (getattr_string(Arg1[u], number) >= getattr_string(pivot, number))
-                {
-                    SWAP(Arg1, q, u);
-                    q++;
-                }// if
-                break;
-            case 3 :
-                if (getattr_bool(Arg1[u], number) >= getattr_bool(pivot, number))
-                {
-                    SWAP(Arg1, q, u);
-                    q++;
-                }// if
-                break;
-            }//switch
-        }// for u        
-    }//else
-    SWAP(Arg1, q, Arg4);
-    return q;
-}// Partition
 
+    switch(type)
+    {
+        case 1:
+            QuickSort_int(Arg1, number, 0, Arg3-1, Arg4);
+            return;
+        case 2:
+            QuickSort_string(Arg1, number, 0, Arg3-1, Arg4);
+            return;
+    }// switch
+}//QuickSort
 
-void QuickSort_start(Task* Arg1, string Arg2, int Arg3, int Arg4, bool Arg5)
+void QuickSort_int(Task* Arg1, int Arg2, int Arg3, int Arg4, bool Arg5)
 {
     if (Arg3 >= Arg4)
     {
         return ;
     }// if
-    
-    int q = Partition(Arg1, Arg2, Arg3, Arg4, Arg5);
-    QuickSort_start(Arg1, Arg2, Arg3, q-1, Arg5);
-    QuickSort_start(Arg1, Arg2, q+1, Arg4, Arg5);
-}// QuickSort_start
 
-void QuickSort(Task* Arg1, std::string Arg2, int Arg3, bool Arg4)
+    int q = Partition_int(Arg1, Arg2, Arg3, Arg4, Arg5);
+    QuickSort_int(Arg1, Arg2, Arg3, q, Arg5);
+    QuickSort_int(Arg1, Arg2, q+1, Arg4, Arg5);
+}//QuickSort_int
+
+void QuickSort_string(Task* Arg1, int Arg2, int Arg3, int Arg4, bool Arg5)
 {
-    QuickSort_start(Arg1, Arg2, 0, Arg3-1, Arg4);
-}// QuickSort
+    if (Arg3 >= Arg4)
+    {
+        return ;
+    }// if
 
+    int q = Partition_string(Arg1, Arg2, Arg3, Arg4, Arg5);
+    QuickSort_string(Arg1, Arg2, Arg3, q, Arg5);
+    QuickSort_string(Arg1, Arg2, q+1, Arg4, Arg5);
+}//QuickSort_string
+
+
+int Partition_int(Task* Arg1, int Arg2, int Arg3, int Arg4, bool Arg5)
+{
+    Task pivot = Arg1[(Arg3+Arg4)/2];
+    int key = getattr_int(pivot, Arg2);
+
+    int i = Arg3;
+    int j = Arg4;
+    while (1)
+    {
+        while(Arg5 && j >= Arg3 && getattr_int(Arg1[j], Arg2) > key)
+        {
+            j--;
+        }//while
+
+        while(Arg5 && i <= Arg4 && getattr_int(Arg1[i], Arg2) < key)
+        {
+            i++;
+        }//while
+
+        while(!Arg5 && j >= Arg3 && getattr_int(Arg1[j], Arg2) < key)
+        {
+            j--;
+        }//while
+
+        while(!Arg5 && i <= Arg4 && getattr_int(Arg1[i], Arg2) > key)
+        {
+            i++;
+        }//while
+
+        if (i >= j)
+        {
+            return j;
+        }// if
+        
+        SWAP(Arg1, i, j);
+        i++;
+        j--;
+    }//while
+}// Partition_int
+
+int Partition_string(Task* Arg1, int Arg2, int Arg3, int Arg4, bool Arg5)
+{
+    Task pivot = Arg1[(Arg3+Arg4)/2];
+    string key = getattr_string(pivot, Arg2);
+
+    int i = Arg3;
+    int j = Arg4;
+    while (1)
+    {
+        while(Arg5 && j >= Arg3 && getattr_string(Arg1[j], Arg2) > key)
+        {
+            j--;
+        }//while
+
+        while(Arg5 && i <= Arg4 && getattr_string(Arg1[i], Arg2) < key)
+        {
+            i++;
+        }//while
+
+        while(!Arg5 && j >= Arg3 && getattr_string(Arg1[j], Arg2) < key)
+        {
+            j--;
+        }//while
+
+        while(!Arg5 && i <= Arg4 && getattr_string(Arg1[i], Arg2) > key)
+        {
+            i++;
+        }//while
+
+        if (i >= j)
+        {
+            return j;
+        }// if
+        
+        SWAP(Arg1, i, j);
+        i++;
+        j--;
+    }//while
+}// Partition_string
+
+
+
+
+
+/*************************************************************************************
+*                       I N S E R T I O N  S O R T                                   *
+*************************************************************************************/
 
 
 void InsertionSort(Task* Arg1, string Arg2, int Arg3, bool Arg4)
 {
-    //Arg1 - Список задач
-    //Arg2 - Ключ
-    //Arg3 - размер массива
-    //Arg4 - (1-возрастание, 0 - убывание)
     int number = translate_to_number(Arg2);
     int type = type_to_code(number);
-    int j;
-    Task key;
-    if (Arg4)
+
+    switch(type)
     {
-        for (int i = 1; i < Arg3; i++)
-        {
-            key = Arg1[i];
-            j = i-1;
-            while (j >= 0)
-            {
-                switch (type)
-                {
-                case 1 :
-                    if (getattr_int(Arg1[j], number) > getattr_int(key, number))
-                    {
-                        Arg1[j+1] = Arg1[j];
-                        j--;
-                    }// if
-                    break;
-                case 2 :
-                    if (getattr_string(Arg1[j], number) > getattr_string(key, number))
-                    {
-                        Arg1[j+1] = Arg1[j];
-                        j--;
-                    }// if
-                    break;
-                case 3 :
-                    if (getattr_bool(Arg1[j], number) > getattr_bool(key, number))
-                    {
-                        Arg1[j+1] = Arg1[j];
-                        j--;
-                    }// if
-                    break;
-                }//switch 
-            }// while
-            Arg1[j+1] = key;
-        }// for i
-    }// if
-    else
-    {
-        for (int i = 1; i < Arg3; i++)
-        {
-            key = Arg1[i];
-            j = i-1;
-            while (j >= 0)
-            {
-                switch (type)
-                {
-                case 1 :
-                    if (getattr_int(Arg1[j], number) < getattr_int(key, number))
-                    {
-                        Arg1[j+1] = Arg1[j];
-                        j--;
-                    }// if
-                    break;
-                case 2 :
-                    if (getattr_string(Arg1[j], number) < getattr_string(key, number))
-                    {
-                        Arg1[j+1] = Arg1[j];
-                        j--;
-                    }// if
-                    break;
-                case 3 :
-                    if (getattr_bool(Arg1[j], number) < getattr_bool(key, number))
-                    {
-                        Arg1[j+1] = Arg1[j];
-                        j--;
-                    }// if
-                    break;
-                }//switch 
-            }// while
-            Arg1[j+1] = key;
-        }// for i
-    }//else
+        case 1:
+            InsertionSort_int(Arg1, number, Arg3, Arg4);
+            return;
+        case 2:
+            InsertionSort_string(Arg1, number, Arg3, Arg4);
+            return;
+    }// switch
 }//InsertionSort
 
+void InsertionSort_int(Task* Arg1, int Arg2, int Arg3, bool Arg4)
+{
+    Task temp;
+    int key;
+    int j;
+    for (int i = 1; i < Arg3; i++)
+    {
+        temp = Arg1[i];
+        key = getattr_int(temp, Arg2);
+        j = i-1;
+        while(Arg4 && j>=0 && getattr_int(Arg1[j], Arg2) > key)
+        {
+            Arg1[j+1] = Arg1[j];
+            j--;
+        }// while
 
-void Merge_sort_start(Task* Arg1, string Arg2, int Arg3, int Arg4, bool Arg5)
+        while(!Arg4 && j>=0 && getattr_int(Arg1[j], Arg2) < key)
+        {
+            Arg1[j+1] = Arg1[j];
+            j--;
+        }// while
+        Arg1[j+1] = temp;
+    }//for i
+}// InsertionSort_int
+
+void InsertionSort_string(Task* Arg1, int Arg2, int Arg3, bool Arg4)
+{
+    Task temp;
+    string key;
+    int j;
+    for (int i = 1; i < Arg3; i++)
+    {
+        temp = Arg1[i];
+        key = getattr_string(temp, Arg2);
+        j = i-1;
+        while(Arg4 && j>=0 && getattr_string(Arg1[j], Arg2) > key)
+        {
+            Arg1[j+1] = Arg1[j];
+            j--;
+        }// while
+
+        while(!Arg4 && j>=0 && getattr_string(Arg1[j], Arg2) < key)
+        {
+            Arg1[j+1] = Arg1[j];
+            j--;
+        }// while
+        Arg1[j+1] = temp;
+    }//for i
+}// InsertionSort_string
+
+
+
+
+
+
+/*************************************************************************************
+*                               M E R G E  S O R T                                   *
+*************************************************************************************/
+
+
+void MergeSort(Task* Arg1, string Arg2, int Arg3, bool Arg4)
+{
+    int number = translate_to_number(Arg2);
+    int type = type_to_code(number);
+
+    switch(type)
+    {
+        case 1:
+            MergeSort_int(Arg1, number,0, Arg3-1, Arg4);
+            return;
+        case 2:
+            MergeSort_string(Arg1, number,0, Arg3-1, Arg4);
+            return;
+    }// switch
+
+}//MergeSort
+
+
+void MergeSort_int(Task* Arg1, int Arg2, int Arg3, int Arg4, bool Arg5)
 {
     if (Arg3 >= Arg4)
     {
@@ -293,152 +340,196 @@ void Merge_sort_start(Task* Arg1, string Arg2, int Arg3, int Arg4, bool Arg5)
     }// if
 
     int q = (Arg4+Arg3)/2;
-    Merge_sort_start(Arg1, Arg2, Arg3,q, Arg5);
-    Merge_sort_start(Arg1, Arg2, 1+q, Arg4, Arg5);
-    Merge(Arg1, Arg2, Arg3, q, Arg4, Arg5);
+    MergeSort_int(Arg1, Arg2, Arg3,q, Arg5);
+    MergeSort_int(Arg1, Arg2, 1+q, Arg4, Arg5);
+    Merge_int(Arg1, Arg2, Arg3, q, Arg4, Arg5);
+}//MergeSort_int
 
-}//Merge_sort_start
+void MergeSort_string(Task* Arg1, int Arg2, int Arg3, int Arg4, bool Arg5)
+{
+    if (Arg3 >= Arg4)
+    {
+        return ;
+    }// if
 
-void Merge(Task* Arg1, string Arg2, int Arg3, int Arg4, int Arg5, bool Arg6)
+    int q = (Arg4+Arg3)/2;
+    MergeSort_string(Arg1, Arg2, Arg3,q, Arg5);
+    MergeSort_string(Arg1, Arg2, 1+q, Arg4, Arg5);
+    Merge_string(Arg1, Arg2, Arg3, q, Arg4, Arg5);
+}//MergeSort_string
+
+
+void Merge_int(Task* Arg1, int Arg2, int Arg3, int Arg4, int Arg5, bool Arg6)
 {
     int n1 = Arg4 - Arg3 + 1; 
     int n2 = Arg5 - Arg4;     
-    int type = type_to_code(translate_to_number(Arg2));
-    int number = translate_to_number(Arg2);
-    Task B[n1+1];
-    Task C[n2+1];
 
-    Task Dop_max, Dop_min;
-    Dop_max.id = INFINITY;
-    Dop_max.priority = INFINITY;
-    Dop_max.id_human = INFINITY;
-    Dop_max.addiction_id = INFINITY;
-    Dop_max.id_team = INFINITY;
-    Dop_max.status = true;
-    Dop_max.deadline = "9999999-12-31";
-    Dop_max.name = "ZZZZZZZZZZZZZZZZZZZZZZZZZZZ";
-    
-    Dop_min.id = -INFINITY;
-    Dop_min.priority = -INFINITY;
-    Dop_min.id_human = -INFINITY;
-    Dop_min.addiction_id = -INFINITY;
-    Dop_min.id_team = -INFINITY;
-    Dop_min.status = false;
-    Dop_min.deadline = "0000-00-00";
-    Dop_min.name = "AAAAAAAAAAAAAAAAAAAAAAAAAAA";
-
+    Task* B = new Task[n1+1];
+    Task* C = new Task[n2+1];
 
     for (int k = 0; k < n1; k++)
-    {
-        B[k] = Arg1[Arg3 + k];
+    { 
+        B[k].id = Arg1[Arg3 + k].id;
+        B[k].name = Arg1[Arg3 + k].name;
+        B[k].priority = Arg1[Arg3 + k].priority;
+        B[k].status = Arg1[Arg3 + k].status; 
+        B[k].deadline = Arg1[Arg3 + k].deadline;
+        B[k].id_human = Arg1[Arg3 + k].id_human;
+        B[k].id_team = Arg1[Arg3 + k].id_team;
+        B[k].addiction_id = Arg1[Arg3 + k].addiction_id;
     }
-    
+
     for (int k = 0; k < n2; k++)
     {
-        C[k] = Arg1[Arg4 + 1 + k];
+
+        C[k].id = Arg1[Arg4 + k + 1].id;
+        C[k].name = Arg1[Arg4 + k + 1].name;
+        C[k].priority = Arg1[Arg4 + k + 1].priority;
+        C[k].status = Arg1[Arg4 + k + 1].status; 
+        C[k].deadline = Arg1[Arg4 + k + 1].deadline;
+        C[k].id_human = Arg1[Arg4 + k + 1].id_human;
+        C[k].id_team = Arg1[Arg4 + k + 1].id_team;
+        C[k].addiction_id = Arg1[Arg4 + k + 1].addiction_id;
     }
-    
+
+    if(Arg6)
+    {
+        B[n1].id = INFINITY;
+        B[n1].priority = INFINITY;
+        B[n1].id_human = INFINITY;
+        B[n1].id_team = INFINITY;
+        B[n1].addiction_id = INFINITY;
+        C[n2].id = INFINITY;
+        C[n2].priority = INFINITY;
+        C[n2].id_human = INFINITY;
+        C[n2].id_team = INFINITY;
+        C[n2].addiction_id = INFINITY;
+    }// if
+    else
+    {
+        B[n1].id = -INFINITY;
+        B[n1].priority = -INFINITY;
+        B[n1].id_human = -INFINITY;
+        B[n1].id_team = -INFINITY;
+        B[n1].addiction_id = -INFINITY;
+        C[n2].id = -INFINITY;
+        C[n2].priority = -INFINITY;
+        C[n2].id_human = -INFINITY;
+        C[n2].id_team = -INFINITY;
+        C[n2].addiction_id = -INFINITY;
+    }//else
+
     int i = 0;
     int j = 0;
 
-    if (Arg6)
+    for (int k = Arg3; k <= Arg5; k++)
     {
-        B[n1] = Dop_max;
-        C[n2] = Dop_max;
-        for (int k = Arg3; k <= Arg5; k++)
-        {   
-            switch(type)
-            {
-                case 1:
-                    if(getattr_int(B[i], number) <= getattr_int(C[j], number))
-                    {
-                        Arg1[k] = B[i];
-                        i+=1;
-                    }// if
-                    else
-                    {
-                        Arg1[k] = C[j];
-                        j+=1;
-                    }// else
-                    break;
-                case 2:
-                    if(getattr_string(B[i], number) <= getattr_string(C[j], number))
-                    {
-                        Arg1[k] = B[i];
-                        i+=1;
-                    }// if
-                    else
-                    {
-                        Arg1[k] = C[j];
-                        j+=1;
-                    }// else
-                    break;
-                case 3:
-                    if(getattr_bool(B[i], number) <= getattr_bool(C[j], number))
-                    {
-                        Arg1[k] = B[i];
-                        i+=1;
-                    }// if
-                    else
-                    {
-                        Arg1[k] = C[j];
-                        j+=1;
-                    }// else
-                    break;
-            }// switch
-        }// for k
-    }//if
+        if(Arg6 && getattr_int(B[i], Arg2) <= getattr_int(C[j], Arg2))
+        {
+            Arg1[k] = B[i];
+            i+=1;
+        }// if
+        else if (Arg6)
+        {
+            Arg1[k] = C[j];
+            j+=1;
+        }// else
+
+        if(!Arg6 && getattr_int(B[i], Arg2) >= getattr_int(C[j], Arg2))
+        {
+            Arg1[k] = B[i];
+            i+=1;
+        }// if
+        else if (!Arg6)
+        {
+            Arg1[k] = C[j];
+            j+=1;
+        }// else
+    }// for k
+
+    delete[] B;
+    delete[] C;
+}//Merge_int
+
+void Merge_string(Task* Arg1, int Arg2, int Arg3, int Arg4, int Arg5, bool Arg6)
+{
+    int n1 = Arg4 - Arg3 + 1; 
+    int n2 = Arg5 - Arg4;     
+
+    Task* B = new Task[n1+1];
+    Task* C = new Task[n2+1];
+
+    for (int k = 0; k < n1; k++)
+    { 
+        B[k].id = Arg1[Arg3 + k].id;
+        B[k].name = Arg1[Arg3 + k].name;
+        B[k].priority = Arg1[Arg3 + k].priority;
+        B[k].status = Arg1[Arg3 + k].status; 
+        B[k].deadline = Arg1[Arg3 + k].deadline;
+        B[k].id_human = Arg1[Arg3 + k].id_human;
+        B[k].id_team = Arg1[Arg3 + k].id_team;
+        B[k].addiction_id = Arg1[Arg3 + k].addiction_id;
+    }
+
+    for (int k = 0; k < n2; k++)
+    {
+
+        C[k].id = Arg1[Arg4 + k + 1].id;
+        C[k].name = Arg1[Arg4 + k + 1].name;
+        C[k].priority = Arg1[Arg4 + k + 1].priority;
+        C[k].status = Arg1[Arg4 + k + 1].status; 
+        C[k].deadline = Arg1[Arg4 + k + 1].deadline;
+        C[k].id_human = Arg1[Arg4 + k + 1].id_human;
+        C[k].id_team = Arg1[Arg4 + k + 1].id_team;
+        C[k].addiction_id = Arg1[Arg4 + k + 1].addiction_id;
+    }
+
+    if(Arg6)
+    {
+        B[n1].name = "{";
+        B[n1].deadline = "{";
+        C[n2].name = "{";
+        C[n2].deadline = "{";
+        
+    }// if
     else
     {
-        B[n1] = Dop_min;
-        C[n2] = Dop_min;
-        for (int k = Arg3; k <= Arg5; k++)
-        {   
-            switch(type)
-            {
-                case 1:
-                    if(getattr_int(B[i], number) >= getattr_int(C[j], number))
-                    {
-                        Arg1[k] = B[i];
-                        i+=1;
-                    }// if
-                    else
-                    {
-                        Arg1[k] = C[j];
-                        j+=1;
-                    }// else
-                    break;
-                case 2:
-                    if(getattr_string(B[i], number) >= getattr_string(C[j], number))
-                    {
-                        Arg1[k] = B[i];
-                        i+=1;
-                    }// if
-                    else
-                    {
-                        Arg1[k] = C[j];
-                        j+=1;
-                    }// else
-                    break;
-                case 3:
-                    if(getattr_bool(B[i], number) >= getattr_bool(C[j], number))
-                    {
-                        Arg1[k] = B[i];
-                        i+=1;
-                    }// if
-                    else
-                    {
-                        Arg1[k] = C[j];
-                        j+=1;
-                    }// else
-                    break;
-            }// switch
-        }// for k
-    }// else
-}//Merge
+        B[n1].name = "/";
+        B[n1].deadline = "/";
+        C[n2].name = "/";
+        C[n2].deadline = "/";
+    }//else
+
+    int i = 0;
+    int j = 0;
+
+    for (int k = Arg3; k <= Arg5; k++)
+    {
+        if(Arg6 && getattr_string(B[i], Arg2) <= getattr_string(C[j], Arg2))
+        {
+            Arg1[k] = B[i];
+            i+=1;
+        }// if
+        else if (Arg6)
+        {
+            Arg1[k] = C[j];
+            j+=1;
+        }// else
+
+        if(!Arg6 && getattr_string(B[i], Arg2) >= getattr_string(C[j], Arg2))
+        {
+            Arg1[k] = B[i];
+            i+=1;
+        }// if
+        else if (!Arg6)
+        {
+            Arg1[k] = C[j];
+            j+=1;
+        }// else
+    }// for k
+
+    delete[] B;
+    delete[] C;
+}//Merge_string
 
 
-void MergeSort(Task* Arg1, string Arg2, int Arg3, bool Arg4)
-{
-    Merge_sort_start(Arg1, Arg2, 0, Arg3-1, Arg4);
-}//MergeSort
