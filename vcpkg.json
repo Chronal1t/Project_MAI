@@ -1,0 +1,8 @@
+{
+  "name": "taskmanager",
+  "version-string": "0.1.0",
+  "builtin-baseline": "9ee11c38b14f8d0c6cca9a0c6f8a5d6a0859867f",
+  "dependencies": [
+    "libpq"
+  ]
+}
