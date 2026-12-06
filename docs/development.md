@@ -2,8 +2,6 @@
 
 Учебный проект по управлению задачами и командной работе. Сервер пишем на C++17. PostgreSQL запускается в Docker.
 
-Подключение к PostgreSQL проверяется отдельной программой `db_check`.
-
 Основные команды выполняются в PowerShell из корня репозитория `Project_MAI`.
 Для базы нужен Docker Desktop с Linux-контейнерами. Для сборки C++ нужны
 Visual Studio 2022 с компонентами C++, CMake 3.21 или новее и vcpkg.
@@ -163,41 +161,11 @@ cmake --build --preset windows-release
 vcpkg скачивает и собирает зависимости. При повторной сборке используются готовые пакеты.
 
 В `CMakePresets.json` выбраны MSVC и x64. Результат сборки находится в
-`backend/build/Release`. Там будут `taskmanager.exe`, `db_check.exe` и нужные DLL.
+`backend/build/Release`. Там будут `taskmanager.exe` и библиотека `task_storage.lib`.
 
 Служебные файлы сборки vcpkg находятся в `%TEMP%/taskmanager-vcpkg`.
 Так удалось собрать OpenSSL при расположении проекта в папке с кириллицей.
 Установленные для проекта пакеты находятся в `backend/build/vcpkg_installed`.
-
-## Проверка базы из C++
-
-После запуска PostgreSQL задаём параметры подключения и запускаем `db_check`.
-
-```powershell
-$env:PGHOST = '127.0.0.1'
-$env:PGPORT = '5432'
-$env:PGDATABASE = 'taskmanager'
-$env:PGUSER = 'taskmanager_admin'
-.\backend\build\Release\db_check.exe
-```
-
-`PGHOST`, `PGPORT`, `PGDATABASE` и `PGUSER` читает C++-программа.
-При изменении настроек базы нужно задать соответствующие значения этих переменных.
-Файл `.env` используется Docker Compose.
-
-Пароль `db_check` читает из `.secrets/postgres_password.txt`. Путь к другому файлу
-можно передать первым аргументом. Затем программа открывает соединение через
-`libpq` и выполняет `SELECT 1`. Параметр `connect_timeout` равен 5 секундам.
-
-При успешном подключении вывод будет таким.
-
-```text
-Connected to taskmanager at 127.0.0.1:5432 as taskmanager_admin
-SELECT 1 -> 1
-```
-
-Код завершения 0 означает успех, 1 означает ошибку подключения или проверки.
-При лишних аргументах программа выводит подсказку и возвращает 2.
 
 ## Запуск HTTP-сервера
 
@@ -235,8 +203,6 @@ Project_MAI/
 ├── backend/
 │   ├── src/                # Код HTTP-сервера и текущие модели
 │   ├── migrations/         # Версионные SQL-миграции
-│   ├── tools/
-│   │   └── db_check.cpp    # Проверка подключения к PostgreSQL
 │   ├── third_party/        # SQLite из первоначального прототипа
 │   ├── build/              # Сгенерированные файлы сборки и зависимости
 │   ├── build.bat           # Первоначальный способ сборки сервера

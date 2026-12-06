@@ -8,12 +8,16 @@ set(CMAKE_CXX_EXTENSIONS OFF)
 
 find_package(PostgreSQL REQUIRED) # Поиск библиотек и заголовочных файлов для PostgreSQL (libpq), REQUIRED - обязательная зависимость
 
-add_executable(db_check backend/tools/db_check.cpp)
-target_link_libraries(db_check PRIVATE PostgreSQL::PostgreSQL) # PRIVATE - зависимость нужна самой цели, а не ее потребителям, PostgreSQL::PostgreSQL - найденная библиотека
+add_library(task_storage STATIC
+    backend/src/storage/postgres_connection.cpp
+    backend/src/storage/task_repository.cpp
+)
+target_include_directories(task_storage PUBLIC backend/src/storage)
+target_link_libraries(task_storage PUBLIC PostgreSQL::PostgreSQL)
 
 if(MSVC)
-    target_compile_options(db_check PRIVATE /utf-8 /W4)
-    target_compile_definitions(db_check PRIVATE _CRT_SECURE_NO_WARNINGS)
+    target_compile_options(task_storage PRIVATE /utf-8 /W4)
+    target_compile_definitions(task_storage PRIVATE _CRT_SECURE_NO_WARNINGS)
 endif()
 
 if(WIN32)
