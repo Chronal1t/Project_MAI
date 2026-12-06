@@ -37,7 +37,7 @@ std::string readPassword(const char* path) {
         throw std::runtime_error("Cannot read password file.");
     }
 
-    // Допускаем перевод строки в конце файла, добавленный текстовым редактором.
+    // Допускаем перевод строки в конце файла, добавленный текстовым редактором
     while (!password.empty() && (password.back() == '\r' || password.back() == '\n')) {
         password.pop_back();
     }
@@ -57,7 +57,7 @@ int main(int argc, char* argv[]) {
     }
 
     try {
-        // Параметры передаются раздельно, чтобы не собирать строку подключения вручную.
+        // Параметры передаются раздельно, чтобы не собирать строку подключения вручную
         const char* host = requiredEnvironment("PGHOST");
         const char* port = requiredEnvironment("PGPORT");
         const char* database = requiredEnvironment("PGDATABASE");
@@ -74,7 +74,7 @@ int main(int argc, char* argv[]) {
             "taskmanager_db_check", "UTF8", nullptr
         }; // c_str - перевод в C-строку
 
-        // Умные указатели освобождают соединение и результат при любом выходе из блока.
+        // Умные указатели освобождают соединение и результат при любом выходе из блока
         std::unique_ptr<PGconn, decltype(&PQfinish)> connection(PQconnectdbParams(keywords, values, 0), &PQfinish); // decltype получает тип на этапе компиляции. 0 - буквальнаяобработка значения dbname как имени базы
         if (!connection) {
             throw std::runtime_error("Cannot allocate a PostgreSQL connection.");

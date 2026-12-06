@@ -50,6 +50,103 @@ docker compose exec postgres psql -U taskmanager_admin -d taskmanager -c "SELECT
 Данные хранятся в томе `postgres_data`. После `docker compose down` они сохраняются.
 Команда `docker compose down -v` удаляет том вместе с данными.
 
+## Миграции PostgreSQL
+
+Для пустой базы есть `backend/migrations/001_initial_schema.sql`. Он создаёт
+таблицы и записывает версию `1` в `schema_migrations`.
+
+На одной базе `001` запускаем один раз. Если потом нужно поменять таблицы,
+добавляем новый файл. По журналу видно, что уже запускали.
+
+Поднимаем `postgres` и выполняем команды из корня проекта. Если поменяли
+имя базы или логин в `.env`, подставляем их после `-d` и `-U`.
+
+```powershell
+$postgresContainerId = docker compose ps -q postgres
+if ($LASTEXITCODE -ne 0 -or -not $postgresContainerId) {
+    throw 'Сервис postgres не запущен.'
+}
+docker cp .\backend\migrations\001_initial_schema.sql "${postgresContainerId}:/tmp/001_initial_schema.sql"
+if ($LASTEXITCODE -ne 0) { throw 'Не удалось скопировать миграцию 001.' }
+
+docker compose exec -T postgres psql -X --set=ON_ERROR_STOP=1 -U taskmanager_admin -d taskmanager --file=/tmp/001_initial_schema.sql
+if ($LASTEXITCODE -ne 0) { throw 'Миграция 001 не применена.' }
+
+docker compose exec -T postgres psql -X --set=ON_ERROR_STOP=1 -U taskmanager_admin -d taskmanager --command='TABLE public.schema_migrations;'
+if ($LASTEXITCODE -ne 0) { throw 'Не удалось прочитать журнал миграций.' }
+```
+
+Если всё прошло, последняя команда покажет версию `1` в журнале.
+При ошибке до `COMMIT` база откатит и таблицы, и запись о миграции.
+
+### Проверка в отдельной базе
+
+Если хотим сначала попробовать миграцию отдельно, запускаем временный
+контейнер без сети. После проверки он удалится вместе с данными.
+
+```powershell
+$migrationTestContainer = 'project-mai-migration-test-' + [guid]::NewGuid().ToString('N').Substring(0, 8)
+docker run --detach --rm --name $migrationTestContainer --network none --tmpfs /var/lib/postgresql:rw --env POSTGRES_HOST_AUTH_METHOD=trust --env POSTGRES_DB=taskmanager_migration_test --env POSTGRES_USER=migration_test postgres:18.7-bookworm
+if ($LASTEXITCODE -ne 0) { throw 'Не удалось создать тестовый контейнер.' }
+
+try {
+    $migrationTestReady = $false
+    for ($migrationTestAttempt = 0; $migrationTestAttempt -lt 30; $migrationTestAttempt++) {
+        docker exec $migrationTestContainer pg_isready -q -h 127.0.0.1 -U migration_test -d taskmanager_migration_test
+        if ($LASTEXITCODE -eq 0) {
+            $migrationTestReady = $true
+            break
+        }
+        Start-Sleep -Milliseconds 500
+    }
+    if (-not $migrationTestReady) { throw 'Тестовая база не запустилась.' }
+
+    docker cp .\backend\migrations "${migrationTestContainer}:/tmp/migrations"
+    if ($LASTEXITCODE -ne 0) { throw 'Не удалось скопировать SQL-файлы.' }
+
+    docker exec $migrationTestContainer psql -X --set=ON_ERROR_STOP=1 -U migration_test -d taskmanager_migration_test --file=/tmp/migrations/001_initial_schema.sql
+    if ($LASTEXITCODE -ne 0) { throw 'Ошибка тестового применения 001.' }
+}
+finally {
+    docker stop $migrationTestContainer
+    if ($LASTEXITCODE -ne 0) { Write-Warning 'Не удалось остановить тестовый контейнер.' }
+}
+```
+
+### Правила текущей схемы
+
+Когда участник берёт командную задачу, пишем его ID в `owner_id`.
+`team_id` остаётся прежним.
+
+| `owner_id` | `team_id` | Что это за задача |
+|---|---|---|
+| `NULL` | ID команды | Командную задачу ещё никто не взял |
+| ID пользователя | ID команды | Участник взял командную задачу |
+| ID пользователя | `NULL` | Личная задача |
+| `NULL` | `NULL` | Нельзя, нужна команда или владелец |
+
+База проверяет, что пользователь и команда существуют. Доступ к задачам
+и членство в команде будем проверять в приложении.
+
+- `name` и `deadline` храним как `TEXT`. Когда срока нет, ставим `NULL`.
+  Пустую строку или одни пробелы база не примет. Формат срока пока любой.
+- Приоритет указываем сами, целое число от `0` до `5`. Статус новой задачи
+  по умолчанию `false`, у выполненной он `true`.
+- Названия, логины и хеши паролей не могут быть пустыми или из одних пробелов.
+  Логины и имена тегов уникальны с учётом регистра. Один тег можно добавить
+  к нескольким задачам через `task_tags`.
+- Команду с участниками или задачами удалить нельзя. Пользователя тоже
+  нельзя удалить, пока он указан в `owner_id` какой-нибудь задачи.
+- При удалении задачи или тега их привязки в `task_tags` удаляются сами.
+  Если от задачи зависят другие, сначала убираем эти связи. Связи, по которым
+  сама задача зависит от других, удаляются вместе с ней.
+- `(7, 3)` в `task_dependencies` значит, что задача 7 зависит от задачи 3.
+  Повторные связи и зависимость от самой себя запрещены. Циклы из нескольких
+  задач будем проверять в C++.
+
+Документация по [клиенту psql](https://www.postgresql.org/docs/18/app-psql.html)
+и [ограничениям PostgreSQL](https://www.postgresql.org/docs/18/ddl-constraints.html).
+
 ## Сборка C++
 
 Открываем Developer PowerShell for VS 2022 и переходим в корень репозитория.
@@ -137,6 +234,7 @@ run.bat
 Project_MAI/
 ├── backend/
 │   ├── src/                # Код HTTP-сервера и текущие модели
+│   ├── migrations/         # Версионные SQL-миграции
 │   ├── tools/
 │   │   └── db_check.cpp    # Проверка подключения к PostgreSQL
 │   ├── third_party/        # SQLite из первоначального прототипа
