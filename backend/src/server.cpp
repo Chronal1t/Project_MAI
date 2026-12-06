@@ -36,14 +36,70 @@ SOCKET SocketServer::acceptClient() {
 
 // Метод receiveRequest (должен возвращать HttpRequest)
 HttpRequest SocketServer::receiveRequest(SOCKET clientSocket) {
-    char buffer[8192] = {0};
-    int bytesRead = recv(clientSocket, buffer, sizeof(buffer) - 1, 0);
-    
-    if (bytesRead <= 0) {
-        return HttpRequest(); // Возвращаем пустой запрос, если не удалось прочитать
+    char buffer[8192];
+    string raw;
+    const size_t MAX_HEADER_SIZE = 16 * 1024;
+
+    while (raw.find("\r\n\r\n") == string::npos) {
+        int bytesRead = recv(clientSocket, buffer, sizeof(buffer), 0);
+
+        if (bytesRead <= 0) {
+            return HttpRequest();
+        }
+        raw.append(buffer, bytesRead);
+        if (raw.size() > MAX_HEADER_SIZE &&
+            raw.find("\r\n\r\n") == string::npos) {
+            return HttpRequest();
+        }
     }
-    
-    string raw(buffer, bytesRead);
+    size_t headerEnd = raw.find("\r\n\r\n");
+    size_t bodyStart = headerEnd + 4;
+
+    if (headerEnd > MAX_HEADER_SIZE) {
+        return HttpRequest();
+    }
+
+    string headers = raw.substr(0, headerEnd);
+    size_t contentLength = 0;
+
+    size_t lengthPos = headers.find("\r\nContent-Length:");
+
+    if (lengthPos != string::npos) {
+        size_t valueStart = lengthPos + 17;
+        size_t valueEnd = headers.find("\r\n", valueStart);
+
+        string value = headers.substr(
+            valueStart,
+            valueEnd == string::npos
+                ? string::npos
+                : valueEnd - valueStart
+        );
+
+        try {
+            size_t parsed = 0;
+            unsigned long long length = stoull(value, &parsed);
+
+            if (parsed != value.size() || length > 10 * 1024 * 1024) {
+                return HttpRequest();
+            }
+
+            contentLength = static_cast<size_t>(length);
+        }
+        catch (...) {
+            return HttpRequest();
+        }
+    }
+    while (raw.size() - bodyStart < contentLength) {
+        int bytesRead = recv(clientSocket, buffer, sizeof(buffer), 0);
+
+        if (bytesRead <= 0) {
+            return HttpRequest();
+        }
+
+        raw.append(buffer, bytesRead);
+    }
+    raw.resize(bodyStart + contentLength);
+
     return parseHttpRequest(raw);
 }
 

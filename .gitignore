@@ -5,13 +5,8 @@
 *.ilk
 *.exp
 *.lib
+*.o
 backend/build/
-
-# SQLite database files
-backend/data/*.db
-backend/data/*.db-journal
-backend/data/*.db-wal
-backend/data/*.db-shm
 
 # IDE
 .vs/
@@ -21,3 +16,7 @@ backend/data/*.db-shm
 # OS
 Thumbs.db
 .DS_Store
+
+# Local configuration
+.env
+.env.local

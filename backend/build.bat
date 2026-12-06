@@ -1,25 +1,22 @@
 @echo off
 setlocal
+cd /d "%~dp0"
 
-REM
 set SRC=src
-set THIRD=third_party
 set OUT=taskmanager.exe
 
-REM 
-set SOURCES=%SRC%\main.cpp %SRC%\tasks.cpp %SRC%\http.cpp %SRC%\server.cpp %SRC%\router.cpp
-REM  Компиляция 
-cl /nologo /std:c++17 /EHsc /O2 /W3 /wd4996 /wd4267 /utf-8 ^
-   /Fe:%OUT% ^
-   %SOURCES% ^
-   %THIRD%\sqlite3.c ^
-   /link ws2_32.lib
+g++ -std=c++17 -g -Wall -Wextra ^
+    %SRC%\main.cpp ^
+    %SRC%\tasks.cpp ^
+    %SRC%\http.cpp ^
+    %SRC%\server.cpp ^
+    %SRC%\router.cpp ^
+    -o %OUT% -lws2_32
 
 if errorlevel 1 (
-    echo.
     echo BUILD FAILED
     exit /b 1
 )
-echo.
+
 echo BUILD OK: %OUT%
 endlocal

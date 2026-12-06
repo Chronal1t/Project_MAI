@@ -10,7 +10,7 @@ using namespace std;
 
 //  ОБРАБОТЧИКИ (КОНТРОЛЛЕРЫ) 
 
-HttpResponse handleGetRoot(const HttpRequest& req) {
+HttpResponse handleGetRoot(const HttpRequest&) {
     HttpResponse res;
     ifstream file("../frontend/index.html");
     res.body = string((istreambuf_iterator<char>(file)), istreambuf_iterator<char>());
@@ -22,7 +22,7 @@ HttpResponse handleGetRoot(const HttpRequest& req) {
     return res;
 }
 
-HttpResponse handleGetCss(const HttpRequest& req) {
+HttpResponse handleGetCss(const HttpRequest&) {
     HttpResponse res;
     res.contentType = "text/css";
     ifstream file("../frontend/style.css");
