@@ -5,6 +5,7 @@
 *.ilk
 *.exp
 *.lib
+*.o
 backend/build/
 vcpkg_installed/
 CMakeUserPresets.json
@@ -29,3 +30,7 @@ backend/data/*.db-shm
 # OS
 Thumbs.db
 .DS_Store
+
+# Local configuration
+.env
+.env.local

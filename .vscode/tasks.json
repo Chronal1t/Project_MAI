@@ -4,15 +4,10 @@
         {
             "label": "build",
             "type": "shell",
-            "command": "g++",
-            "args": [
-                "-g",
-                "main.cpp",
-                "tasks.cpp",
-                "-o",
-                "app.exe",
-                "-lws2_32"
-            ],      
+            "command": "${workspaceFolder}/backend/build.bat",
+            "options": {
+                "cwd": "${workspaceFolder}/backend"
+            },
             "group": {
                 "kind": "build",
                 "isDefault": true
