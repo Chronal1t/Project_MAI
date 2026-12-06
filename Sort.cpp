@@ -84,8 +84,6 @@ int getattr_int(Task &Arg1, int Arg2)
         return Arg1.id_human;
     case 6:
         return Arg1.id_team;
-    case 7:
-        return Arg1.addiction_id;
     }//switch
 }//getattr_int
 
@@ -376,7 +374,6 @@ void Merge_int(Task* Arg1, int Arg2, int Arg3, int Arg4, int Arg5, bool Arg6)
         B[k].deadline = Arg1[Arg3 + k].deadline;
         B[k].id_human = Arg1[Arg3 + k].id_human;
         B[k].id_team = Arg1[Arg3 + k].id_team;
-        B[k].addiction_id = Arg1[Arg3 + k].addiction_id;
     }
 
     for (int k = 0; k < n2; k++)
@@ -389,7 +386,6 @@ void Merge_int(Task* Arg1, int Arg2, int Arg3, int Arg4, int Arg5, bool Arg6)
         C[k].deadline = Arg1[Arg4 + k + 1].deadline;
         C[k].id_human = Arg1[Arg4 + k + 1].id_human;
         C[k].id_team = Arg1[Arg4 + k + 1].id_team;
-        C[k].addiction_id = Arg1[Arg4 + k + 1].addiction_id;
     }
 
     if(Arg6)
@@ -398,12 +394,10 @@ void Merge_int(Task* Arg1, int Arg2, int Arg3, int Arg4, int Arg5, bool Arg6)
         B[n1].priority = INFINITY;
         B[n1].id_human = INFINITY;
         B[n1].id_team = INFINITY;
-        B[n1].addiction_id = INFINITY;
         C[n2].id = INFINITY;
         C[n2].priority = INFINITY;
         C[n2].id_human = INFINITY;
         C[n2].id_team = INFINITY;
-        C[n2].addiction_id = INFINITY;
     }// if
     else
     {
@@ -411,12 +405,10 @@ void Merge_int(Task* Arg1, int Arg2, int Arg3, int Arg4, int Arg5, bool Arg6)
         B[n1].priority = -INFINITY;
         B[n1].id_human = -INFINITY;
         B[n1].id_team = -INFINITY;
-        B[n1].addiction_id = -INFINITY;
         C[n2].id = -INFINITY;
         C[n2].priority = -INFINITY;
         C[n2].id_human = -INFINITY;
         C[n2].id_team = -INFINITY;
-        C[n2].addiction_id = -INFINITY;
     }//else
 
     int i = 0;
@@ -468,7 +460,6 @@ void Merge_string(Task* Arg1, int Arg2, int Arg3, int Arg4, int Arg5, bool Arg6)
         B[k].deadline = Arg1[Arg3 + k].deadline;
         B[k].id_human = Arg1[Arg3 + k].id_human;
         B[k].id_team = Arg1[Arg3 + k].id_team;
-        B[k].addiction_id = Arg1[Arg3 + k].addiction_id;
     }
 
     for (int k = 0; k < n2; k++)
@@ -481,7 +472,6 @@ void Merge_string(Task* Arg1, int Arg2, int Arg3, int Arg4, int Arg5, bool Arg6)
         C[k].deadline = Arg1[Arg4 + k + 1].deadline;
         C[k].id_human = Arg1[Arg4 + k + 1].id_human;
         C[k].id_team = Arg1[Arg4 + k + 1].id_team;
-        C[k].addiction_id = Arg1[Arg4 + k + 1].addiction_id;
     }
 
     if(Arg6)

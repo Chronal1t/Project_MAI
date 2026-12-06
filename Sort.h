@@ -10,7 +10,6 @@ struct Task
     std::string deadline;
     int id_human;
     int id_team;
-    int addiction_id;
 }; // Task
 
 void SWAP(Task* Arg1, int Arg2, int Arg3);
