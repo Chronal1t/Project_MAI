@@ -3,6 +3,7 @@
 #include "Task.h"
 #include "Search.h"
 #include "BST.h"
+#include "Sort.h"
 
 using namespace std;
 
@@ -90,12 +91,89 @@ void test_bst() {
     cout << "Test BST: PASSED" << endl;
 }
 
+// --- ТЕСТЫ СОРТИРОВКИ ---
+
+void test_sort(void (*sortTasks)(Task*, string, int, bool)) {
+    const int size = 4;
+    const Task original[size] = {
+        {1, "Write report", 3, "2026-03-03", false, 1, 2, 0},
+        {2, "Buy milk", 1, "2026-03-04", true, 1, 3, 1},
+        {3, "Fix car", 2, "2026-03-01", false, 2, 1, 0},
+        {4, "Call team", 1, "2026-03-01", true, 2, 4, 3}
+    };
+
+    const string fields[] = {"priority", "deadline", "name"};
+    const int priorities[size] = {1, 1, 2, 3};
+    const string deadlines[size] = {
+        "2026-03-01", "2026-03-01", "2026-03-03", "2026-03-04"
+    };
+    const string names[size] = {"Buy milk", "Call team", "Fix car", "Write report"};
+
+    const bool directions[] = {true, false};
+
+    for (const string& field : fields) {
+        for (bool ascending : directions) {
+            Task tasks[size];
+            bool seen[size] = {};
+
+            // Для каждого запуска берём исходный порядок задач.
+            for (int i = 0; i < size; ++i) {
+                tasks[i] = original[i];
+            }
+
+            sortTasks(tasks, field, size, ascending);
+
+            for (int i = 0; i < size; ++i) {
+                int expected = ascending ? i : size - 1 - i;
+
+                // Проверяем порядок по выбранному полю.
+                if (field == "priority") {
+                    assert(tasks[i].priority == priorities[expected]);
+                } else if (field == "deadline") {
+                    assert(tasks[i].deadline == deadlines[expected]);
+                } else {
+                    assert(tasks[i].name == names[expected]);
+                }
+
+                // Каждая задача должна остаться в массиве ровно один раз.
+                int originalIndex = tasks[i].id - 1;
+                assert(originalIndex >= 0 && originalIndex < size);
+                assert(!seen[originalIndex]);
+                seen[originalIndex] = true;
+
+                const Task& task = original[originalIndex];
+                assert(tasks[i].name == task.name);
+                assert(tasks[i].priority == task.priority);
+                assert(tasks[i].deadline == task.deadline);
+                assert(tasks[i].status == task.status);
+                assert(tasks[i].id_team == task.id_team);
+                assert(tasks[i].id_human == task.id_human);
+                assert(tasks[i].addiction_id == task.addiction_id);
+            }
+        }
+    }
+
+    // Пустой массив и массив из одной задачи.
+    sortTasks(nullptr, "priority", 0, true);
+    Task single = original[0];
+    sortTasks(&single, "priority", 1, true);
+    assert(single.id == original[0].id);
+    assert(single.priority == original[0].priority);
+}
+
 int main() {
     cout << "--- Running all tests ---" << endl;
 
     test_linear_search();
     test_binary_search();
     test_bst();
+
+    test_sort(QuickSort);
+    cout << "Test QuickSort: PASSED" << endl;
+    test_sort(InsertionSort);
+    cout << "Test InsertionSort: PASSED" << endl;
+    test_sort(MergeSort);
+    cout << "Test MergeSort: PASSED" << endl;
 
     cout << "--- All tests passed! ---" << endl;
     return 0;
