@@ -15,15 +15,25 @@ bool SocketServer::start() {
     if (WSAStartup(MAKEWORD(2, 2), &wsaData) != 0) return false;
     
     serverSocket = socket(AF_INET, SOCK_STREAM, 0);
-    if (serverSocket == INVALID_SOCKET) return false;
+    if (serverSocket == INVALID_SOCKET)  {
+        WSACleanup();
+        return false;
+    }
     
-    sockaddr_in serverAddr;
+    sockaddr_in serverAddr{};
     serverAddr.sin_family = AF_INET;
     serverAddr.sin_addr.s_addr = INADDR_ANY;
     serverAddr.sin_port = htons(port);
     
-    if (bind(serverSocket, (sockaddr*)&serverAddr, sizeof(serverAddr)) == SOCKET_ERROR) return false;
-    if (listen(serverSocket, SOMAXCONN) == SOCKET_ERROR) return false;
+    if (bind(serverSocket, (sockaddr*)&serverAddr,
+        sizeof(serverAddr)) == SOCKET_ERROR) {
+        stop();
+        return false;
+    }
+    if (listen(serverSocket, SOMAXCONN) == SOCKET_ERROR) {
+        stop();
+        return false;
+    }
     
     cout << "Server started on http://localhost:" << port << endl;
     return true;
@@ -31,7 +41,24 @@ bool SocketServer::start() {
 
 // Метод acceptClient
 SOCKET SocketServer::acceptClient() {
-    return accept(serverSocket, nullptr, nullptr);
+    SOCKET clientSocket = accept(serverSocket, nullptr, nullptr);
+
+    if (clientSocket == INVALID_SOCKET) return INVALID_SOCKET;
+
+    DWORD timeout = 5000;
+
+    if (setsockopt(clientSocket, SOL_SOCKET, SO_RCVTIMEO,
+        reinterpret_cast<const char*>(&timeout),
+        sizeof(timeout)) == SOCKET_ERROR
+        || setsockopt(clientSocket, SOL_SOCKET, SO_SNDTIMEO,
+        reinterpret_cast<const char*>(&timeout),
+        sizeof(timeout)) == SOCKET_ERROR) {
+
+        closesocket(clientSocket);
+        return INVALID_SOCKET;
+    }
+
+    return clientSocket;
 }
 
 // Метод receiveRequest (должен возвращать HttpRequest)
@@ -59,27 +86,36 @@ HttpRequest SocketServer::receiveRequest(SOCKET clientSocket) {
         return HttpRequest();
     }
 
-    string headers = raw.substr(0, headerEnd);
+    // Разбираем полученные заголовки
+    HttpRequest req = parseHttpRequest(raw.substr(0, bodyStart));
+
+    if (req.method.empty()) {
+        return HttpRequest();
+    }
+
+    // Пока не поддерживаем Transfer-Encoding
+    if (req.headers.find("transfer-encoding") != req.headers.end()) {
+        return HttpRequest();
+    }
+
+    // Определяем размер тела
+    const size_t MAX_BODY_SIZE = 10 * 1024 * 1024;
     size_t contentLength = 0;
 
-    size_t lengthPos = headers.find("\r\nContent-Length:");
+    auto it = req.headers.find("content-length");
 
-    if (lengthPos != string::npos) {
-        size_t valueStart = lengthPos + 17;
-        size_t valueEnd = headers.find("\r\n", valueStart);
+    if (it != req.headers.end()) {
+        string value = it->second;
 
-        string value = headers.substr(
-            valueStart,
-            valueEnd == string::npos
-                ? string::npos
-                : valueEnd - valueStart
-        );
+        if (value.empty() ||
+            value.find_first_not_of("0123456789") != string::npos) {
+            return HttpRequest();
+        }
 
         try {
-            size_t parsed = 0;
-            unsigned long long length = stoull(value, &parsed);
+            unsigned long long length = stoull(value);
 
-            if (parsed != value.size() || length > 10 * 1024 * 1024) {
+            if (length > MAX_BODY_SIZE) {
                 return HttpRequest();
             }
 
@@ -89,6 +125,7 @@ HttpRequest SocketServer::receiveRequest(SOCKET clientSocket) {
             return HttpRequest();
         }
     }
+
     while (raw.size() - bodyStart < contentLength) {
         int bytesRead = recv(clientSocket, buffer, sizeof(buffer), 0);
 
@@ -98,15 +135,31 @@ HttpRequest SocketServer::receiveRequest(SOCKET clientSocket) {
 
         raw.append(buffer, bytesRead);
     }
-    raw.resize(bodyStart + contentLength);
+    req.body = raw.substr(bodyStart, contentLength);
 
-    return parseHttpRequest(raw);
+    return req;
 }
 
 // Метод sendResponse
 void SocketServer::sendResponse(SOCKET clientSocket, const HttpResponse& res) {
     string response = res.toString();
-    send(clientSocket, response.c_str(), response.length(), 0);
+    size_t totalSent = 0;
+    int bytesSend = 0;
+    const int CHUNK_SIZE = 8192;
+
+    while(totalSent < response.length()) {
+        size_t remaining = response.size() - totalSent;
+
+        if  (remaining > CHUNK_SIZE) bytesSend = CHUNK_SIZE;
+        else bytesSend = remaining;
+
+        bytesSend = send(clientSocket, response.c_str() + totalSent, bytesSend, 0);
+
+        if (bytesSend <= 0) break;
+
+        totalSent += bytesSend;
+    }
+
     closesocket(clientSocket);
 }
 
@@ -114,6 +167,7 @@ void SocketServer::sendResponse(SOCKET clientSocket, const HttpResponse& res) {
 void SocketServer::stop() {
     if (serverSocket != INVALID_SOCKET) {
         closesocket(serverSocket);
+        serverSocket = INVALID_SOCKET;
     }
     WSACleanup();
 }

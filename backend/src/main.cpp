@@ -131,8 +131,12 @@ int main() {
         if (client == INVALID_SOCKET) continue;
 
         HttpRequest req = server.receiveRequest(client);
-        cout << "[" << req.method << "] " << req.path << endl;
 
+        if (req.method.empty()) {
+            closesocket(client);
+            continue;
+        }
+        cout << "[" << req.method << "] " << req.path << endl;
         HttpResponse res;
         
         // Проверяем DELETE с ID
