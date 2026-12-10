@@ -3,8 +3,7 @@
 Учебный проект по управлению задачами и командной работе. Сервер пишем на C++17. PostgreSQL запускается в Docker.
 
 Основные команды выполняются в PowerShell из корня репозитория `Project_MAI`.
-Для базы нужен Docker Desktop с Linux-контейнерами. Для сборки C++ нужны
-Visual Studio 2022 с компонентами C++, CMake 3.21 или новее и vcpkg.
+Для базы нужен Docker Desktop с Linux-контейнерами. Для основного сервера нужен GCC/MinGW-w64 с C++17. CMake 3.21+, Visual Studio 2022 и vcpkg пока используются для альтернативной сборки модуля PostgreSQL.
 
 ## PostgreSQL
 
@@ -77,6 +76,21 @@ if ($LASTEXITCODE -ne 0) { throw 'Не удалось прочитать жур�
 Если всё прошло, последняя команда покажет версию `1` в журнале.
 При ошибке до `COMMIT` база откатит и таблицы, и запись о миграции.
 
+### Миграция 002 — приоритеты 1–5
+
+Добавлена отдельная миграция `002_priority_range.sql`. Согласуйте её с ответственным за БД. Она не исправляет автоматически существующие задачи с приоритетом 0: их нужно проверить и согласовать новые значения. При таких строках миграция завершится ошибкой и откатится. После успешной 001 (только один раз на конкретной БД) проверьте данные, затем примените 002:
+
+```powershell
+docker compose exec -T postgres psql -X -U taskmanager_admin -d taskmanager -c "SELECT id, priority FROM public.tasks WHERE priority NOT BETWEEN 1 AND 5;"
+$postgresContainerId = docker compose ps -q postgres
+docker cp .\backend\migrations\002_priority_range.sql "${postgresContainerId}:/tmp/002_priority_range.sql"
+if ($LASTEXITCODE -ne 0) { throw 'Не удалось скопировать миграцию 002.' }
+docker compose exec -T postgres psql -X --set=ON_ERROR_STOP=1 -U taskmanager_admin -d taskmanager --file=/tmp/002_priority_range.sql
+if ($LASTEXITCODE -ne 0) { throw 'Миграция 002 не применена.' }
+```
+
+В журнале появится версия `2`. Прежнюю миграцию 001 не изменяем.
+
 ### Проверка в отдельной базе
 
 Если хотим сначала попробовать миграцию отдельно, запускаем временный
@@ -104,6 +118,8 @@ try {
 
     docker exec $migrationTestContainer psql -X --set=ON_ERROR_STOP=1 -U migration_test -d taskmanager_migration_test --file=/tmp/migrations/001_initial_schema.sql
     if ($LASTEXITCODE -ne 0) { throw 'Ошибка тестового применения 001.' }
+    docker exec $migrationTestContainer psql -X --set=ON_ERROR_STOP=1 -U migration_test -d taskmanager_migration_test --file=/tmp/migrations/002_priority_range.sql
+    if ($LASTEXITCODE -ne 0) { throw 'Ошибка тестового применения 002.' }
 }
 finally {
     docker stop $migrationTestContainer
@@ -128,7 +144,7 @@ finally {
 
 - `name` и `deadline` храним как `TEXT`. Когда срока нет, ставим `NULL`.
   Пустую строку или одни пробелы база не примет. Формат срока пока любой.
-- Приоритет указываем сами, целое число от `0` до `5`. Статус новой задачи
+- Приоритет указываем сами, целое число от `1` до `5` после миграции 002 (до неё схема 001 допускает 0). В `NewTask` приоритет требуется явно заполнить допустимым значением. Статус новой задачи
   по умолчанию `false`, у выполненной он `true`.
 - Названия, логины и хеши паролей не могут быть пустыми или из одних пробелов.
   Логины и имена тегов уникальны с учётом регистра. Один тег можно добавить
@@ -145,7 +161,7 @@ finally {
 Документация по [клиенту psql](https://www.postgresql.org/docs/18/app-psql.html)
 и [ограничениям PostgreSQL](https://www.postgresql.org/docs/18/ddl-constraints.html).
 
-## Сборка C++
+## Альтернативная сборка C++ (CMake/MSVC, пока сохраняется)
 
 Открываем Developer PowerShell for VS 2022 и переходим в корень репозитория.
 В `VCPKG_ROOT` указываем путь к vcpkg. Для встроенного vcpkg в Community Edition
@@ -161,13 +177,13 @@ cmake --build --preset windows-release
 vcpkg скачивает и собирает зависимости. При повторной сборке используются готовые пакеты.
 
 В `CMakePresets.json` выбраны MSVC и x64. Результат сборки находится в
-`backend/build/Release`. Там будут `taskmanager.exe` и библиотека `task_storage.lib`.
+`backend/build/Release`. Там должны появиться `taskmanager.exe` и библиотека `task_storage.lib`. Windows-сборку обновлённого CMake необходимо проверить отдельно. HTTP-сервер пока не использует библиотеку хранения.
 
 Служебные файлы сборки vcpkg находятся в `%TEMP%/taskmanager-vcpkg`.
 Так удалось собрать OpenSSL при расположении проекта в папке с кириллицей.
 Установленные для проекта пакеты находятся в `backend/build/vcpkg_installed`.
 
-## Запуск HTTP-сервера
+## Запуск альтернативной сборки HTTP-сервера
 
 Из корня репозитория переходим в `backend` и запускаем собранный сервер.
 Из этого каталога сервер сможет найти файлы в `frontend`.
@@ -179,48 +195,48 @@ Set-Location backend
 
 После запуска страница доступна по адресу [http://localhost:8080](http://localhost:8080).
 
-## Сборка через build.bat
+## Основная сборка через GCC/MinGW-w64
 
-В проекте также есть первый вариант сборки через `build.bat`.
-Команды выполняются в Developer Command Prompt for VS 2022 из корня репозитория.
-Скрипт использует MSVC, C++17 и исходники SQLite из `backend/third_party`.
+Из корня репозитория в обычном PowerShell:
 
-```cmd
-cd backend
-build.bat
+```powershell
+.\backend\build.bat
+.\backend\run.bat
 ```
 
-После сборки, находясь в `backend`, запускаем сервер.
+Или одной командой `.\backend\dev.bat`. Для этой сборки CMake, SQLite, PostgreSQL и Docker не требуются. BAT сам переходит в каталог `backend`. При изменении C++ сначала остановите сервер Ctrl+C, затем пересоберите. При изменении HTML/CSS/JS достаточно обновить страницу.
 
-```cmd
-run.bat
+## Модульные тесты
+
+```powershell
+.\backend\test.bat
 ```
+
+Сервер для модульных тестов не нужен. Исполняемые файлы тестов находятся в игнорируемом `backend/build/tests/`. Для проверок настоящего HTTP-сервера сначала запустите `dev.bat`, затем во втором терминале выполните `.\backend\tests\http_smoke.ps1`. Тест создаёт и удаляет только собственную задачу. Можно также вручную отправить запросы из `docs/api.md` через curl.exe.
 
 ## Папки проекта
 
 ```text
 Project_MAI/
 ├── backend/
-│   ├── src/                # Код HTTP-сервера и текущие модели
+│   ├── src/                # Сервер, контроллеры, модели и storage/
 │   ├── migrations/         # Версионные SQL-миграции
-│   ├── third_party/        # SQLite из первоначального прототипа
-│   ├── build/              # Сгенерированные файлы сборки и зависимости
-│   ├── build.bat           # Первоначальный способ сборки сервера
-│   └── run.bat
-├── frontend/               # HTML, CSS и JavaScript
+│   ├── tests/              # Модульные тесты
+│   ├── build/              # Генерируется локально, не отслеживается
+│   ├── build.bat
+│   ├── run.bat
+│   ├── dev.bat
+│   └── test.bat
+├── frontend/
 ├── docs/
-│   ├── api.md              # Проект контракта API
-│   ├── architecture.md     # Проект архитектуры
-│   └── development.md      # Настройка, сборка и запуск
-├── CMakeLists.txt          # Состав C++-программ и подключаемые библиотеки
-├── CMakePresets.json       # Общие параметры сборки MSVC x64
-├── vcpkg.json              # Зависимости и версия каталога пакетов
-├── compose.yaml            # Запуск PostgreSQL
-├── .env.example            # Образец локальных параметров Compose
-├── .env                    # Локальные параметры Compose
-├── .secrets/               # Локальный файл пароля
+├── .vscode/tasks.json
+├── CMakeLists.txt          # Временно сохраняется
+├── CMakePresets.json
+├── vcpkg.json
+├── compose.yaml
+├── .env.example
 ├── .gitignore
 └── README.md
 ```
 
-Каталог `backend/build/` создаётся при сборке и добавлен в `.gitignore`.
+Локальные `.env`, `.secrets/`, исполняемые файлы и каталоги сборки не добавляются в Git.

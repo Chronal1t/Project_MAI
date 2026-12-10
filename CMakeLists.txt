@@ -25,6 +25,10 @@ if(WIN32)
         backend/src/main.cpp
         backend/src/tasks.cpp
         backend/src/http.cpp
+        backend/src/server.cpp
+        backend/src/router.cpp
+        backend/src/validation.cpp
+        backend/src/controllers.cpp
     )
     target_link_libraries(taskmanager PRIVATE ws2_32) # Подключение WinSock к серверу
 

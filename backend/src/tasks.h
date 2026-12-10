@@ -2,9 +2,9 @@
 #include "models.h"
 using namespace std;
 
+Task* findTaskById(int id);
 bool deleteTaskById(int id);
-string getTasksJson(Task arr[], int count);
-string getFormValue(const string& body, const string& key);
-
-int searchTasksByTitle(Task arr[], int count, const string& query, Task result[]);
-int filterTasks(Task arr[], int count, const string& status, int priority, Task result[]);
+string getTaskJson(const Task& task);
+string getTasksJson(const Task arr[], int count);
+int filterTasks(const Task arr[], int count, optional<bool> status, int priority,
+                Task result[], const string& query = "");

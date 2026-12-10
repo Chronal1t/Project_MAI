@@ -1,18 +1,19 @@
-#pragma once // Защита от двойного включения
+#pragma once
 #include <string>
+#include <optional>
 
-using namespace std;
-
+// Поля и типы совпадают со storage::StoredTask.
 struct Task {
     int id;
-    string title;
+    std::optional<int> ownerId;
+    std::optional<int> teamId;
+    std::string name;
     int priority;
-    string deadline;
-    string status;
+    bool status;
+    std::optional<std::string> deadline;
 };
 
-const int MAX_TASKS = 1000;
-
+constexpr int MAX_TASKS = 1000;
 extern Task tasks[MAX_TASKS];
 extern int taskCount;
 extern int nextId;

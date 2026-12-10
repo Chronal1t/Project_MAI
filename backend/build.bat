@@ -2,16 +2,12 @@
 setlocal
 cd /d "%~dp0"
 
-set SRC=src
 set OUT=taskmanager.exe
 
-g++ -std=c++17 -g -Wall -Wextra ^
-    %SRC%\main.cpp ^
-    %SRC%\tasks.cpp ^
-    %SRC%\http.cpp ^
-    %SRC%\server.cpp ^
-    %SRC%\router.cpp ^
-    -o %OUT% -lws2_32
+g++ -std=c++17 -g -Wall -Wextra -Wpedantic ^
+    src/http.cpp src/main.cpp src/router.cpp src/server.cpp ^
+    src/tasks.cpp src/validation.cpp src/controllers.cpp ^
+    -o "%OUT%" -lws2_32
 
 if errorlevel 1 (
     echo BUILD FAILED
@@ -20,3 +16,4 @@ if errorlevel 1 (
 
 echo BUILD OK: %OUT%
 endlocal
+exit /b 0

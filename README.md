@@ -1,20 +1,35 @@
-# Task Manager (C++ backend)
+# Task Manager (C++17 / WinSock2)
 
-## Сборка
-    cd backend
-    build.bat
+Учебная информационная система управления задачами и командной работой.
 
-## Запуск
-    cd backend
-    run.bat
-    → http://localhost:8080
+## Сборка и запуск (Windows)
 
-## Требования
-- Visual Studio 2022 (MSVC, C++17)
-- SQLite amalgamation в backend/third_party/
+Требуется GCC/MinGW-w64 с поддержкой C++17 (`g++` в PATH). Из корня проекта в PowerShell:
 
-## Структура
-- backend/src — исходники
-- backend/third_party — sqlite3
-- frontend — web UI
-- docs — api.md, architecture.md
+```powershell
+.\backend\dev.bat
+```
+
+Сервер доступен по адресу http://localhost:8080 (только локальный интерфейс IPv4).
+Остановка — Ctrl+C. При изменении HTML/CSS/JavaScript достаточно обновить страницу.
+
+Отдельная сборка: `.\backend\build.bat`. Запуск: `.\backend\run.bat`.
+
+## Тесты
+
+```powershell
+.\backend\test.bat
+```
+
+Модульные тесты проверяют валидацию, HTTP, маршрутизацию и контроллеры независимо от сетевого слоя. Запуск основного сервера для них не нужен.
+
+## Текущее состояние
+
+- Реализованы создание, получение, редактирование, удаление и изменение статуса задач, поиск по подстроке и совместные фильтры по приоритету и статусу.
+- Модель Task совпадает по полям и типам с `storage::StoredTask`; локальный пользователь временно имеет ID 1.
+- Задачи хранятся в памяти; при перезапуске данные теряются.
+- PostgreSQL-модуль существует отдельно и пока не подключён к HTTP API.
+- Авторизация, импорт, статистика, зависимости и интеграция командных алгоритмов ещё не завершены.
+- `CMakeLists.txt`, `CMakePresets.json` и `vcpkg.json` временно сохранены для PostgreSQL-модуля. Основной способ запуска сервера — GCC и BAT.
+
+См. [API](docs/api.md), [архитектуру](docs/architecture.md) и [настройку базы](docs/development.md).

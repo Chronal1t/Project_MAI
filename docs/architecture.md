@@ -1,14 +1,25 @@
 # Архитектура
 
-Слои (сверху вниз):
-- Web UI (frontend/) — HTML/JS, общается с API по HTTP/JSON.
-- API (src/router, src/http, обработчики) — маршрутизация, auth-middleware, валидация, ошибки.
-- Services (src/services/*) — бизнес-логика: TaskService, AuthService, ...
-- Domain (src/models.h) — Task, User, Team, TaskGraph.
-- Algorithms (src/algorithms/*) — свои поиск/сортировки/BST/DFS/топосорт.
-- Storage (src/db, src/*Repository) — SQLite + CSV/JSON loaders.
+## Реализованные слои
 
-Схема БД: (см. ниже — вставим на Этапе 4)
+- `frontend/` — HTML, CSS, JavaScript. Запрашивает JSON; пользовательские строки выводятся через `textContent`.
+- `server.h/.cpp` — WinSock2, TCP, чтение HTTP-сообщения с ограничениями, отправка ответа, освобождение сокетов.
+- `http.h/.cpp` — парсер HTTP, заголовки, проверка длины тела, разбор параметров и сериализация ответа.
+- `router.h/.cpp` — выбор обработчика по методу и пути.
+- `controllers.h/.cpp` — обработчики статических файлов и API задач; проверки и коды ответа.
+- `validation.h/.cpp` — валидация UTF-8, названия, приоритета, даты и ID.
+- `models.h`, `tasks.h/.cpp` — текущая модель Task, массив в памяти, CRUD, поиск, фильтрация, JSON. Поля и типы Task совпадают со storage::StoredTask, но структуры пока отдельные, чтобы основной сервер собирался без libpq.
+- `backend/tests/` — тесты отдельных модулей без WinSock2.
 
-Поток запроса:
-HTTP → Router → Middleware(requireAuth) → Controller → Service → Repository → SQLite
+Поток: TCP → HTTP → Router (точные и префиксные маршруты) → Controller → Validation/Tasks → HTTP Response → TCP.
+
+`main.cpp` регистрирует маршруты, выполняет основной цикл и обрабатывает запрос на остановку.
+Сервер однопоточный; не является полноценной реализацией HTTP для публичного развёртывания.
+
+## Отдельно разрабатывается
+
+`backend/src/storage/` — PostgreSQL с libpq, миграции в `backend/migrations/`, Docker Compose. Модуль ещё не вызывается контроллерами. Сборка через CMake сохранена до согласования общей конфигурации команды.
+
+## Следующие этапы
+
+Фильтр по дедлайну, PostgreSQL, пользователи и команды, авторизация, импорт, собственные алгоритмы поиска/сортировки/BST/графов, статистика и интеграционные тесты. Конкретный интерфейс модулей согласовывается с командой.

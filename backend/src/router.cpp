@@ -4,18 +4,23 @@ void Router::add(const string& method, const string& path, Handler handler) {
     routes[method + " " + path] = handler;
 }
 
+void Router::addPrefix(const string& method, const string& prefix, Handler handler) {
+    prefixes[method + " " + prefix] = handler;
+}
+
 HttpResponse Router::dispatch(const HttpRequest& req) {
     string key = req.method + " " + req.path;
-    
-    // Если такой маршрут зарегистрирован — вызываем его
-    if (routes.find(key) != routes.end()) {
-        return routes[key](req);
+    auto exact = routes.find(key);
+    if (exact != routes.end()) return exact->second(req);
+
+    const Handler* handler = nullptr;
+    size_t length = 0;
+    for (const auto& route : prefixes) {
+        if (route.first.size() > length && key.compare(0, route.first.size(), route.first) == 0) {
+            handler = &route.second;
+            length = route.first.size();
+        }
     }
-    
-    // Если нет — возвращаем 404
-    HttpResponse res;
-    res.statusCode = 404;
-    res.contentType = "application/json";
-    res.body = "{\"error\":\"Not Found\"}";
-    return res;
+    if (handler) return (*handler)(req);
+    return makeErrorResponse(404, "Not Found");
 }

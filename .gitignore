@@ -1,20 +1,16 @@
 # Build artifacts
 *.exe
 *.obj
+*.o
 *.pdb
 *.ilk
 *.exp
 *.lib
-*.o
+*.a
+*.dll
 backend/build/
 vcpkg_installed/
 CMakeUserPresets.json
-
-# SQLite database files
-backend/data/*.db
-backend/data/*.db-journal
-backend/data/*.db-wal
-backend/data/*.db-shm
 
 # Local database settings and passwords
 .env
@@ -24,13 +20,13 @@ backend/data/*.db-shm
 
 # IDE
 .vs/
-.vscode/
+.vscode/*
+!.vscode/tasks.json
 *.user
 
 # OS
 Thumbs.db
 .DS_Store
 
-# Local configuration
-.env
-.env.local
+# Local project archives
+task-manager*.zip

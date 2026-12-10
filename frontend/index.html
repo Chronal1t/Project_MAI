@@ -10,11 +10,19 @@
     <h1>Мой Менеджер Задач</h1>
 
     <div class="form-container">
-        <h3>Добавить задачу</h3>
-        <input type="text" id="title" placeholder="Название задачи" required>
-        <input type="number" id="priority" placeholder="Приоритет (1-5)" min="1" max="5" required>
+        <h3 id="formHeading">Добавить задачу</h3>
+
+        <input type="text" id="name"
+               placeholder="Название задачи" required>
+
+        <input type="number" id="priority"
+               placeholder="Приоритет (1-5)"
+               min="1" max="5" required>
+
         <input type="date" id="deadline">
-        <button onclick="addTask()">Добавить</button>
+
+        <button id="saveButton" onclick="saveTask()">Добавить</button>
+        <button id="cancelButton" onclick="resetForm()" hidden>Отмена</button>
     </div>
 
     <table>
@@ -32,63 +40,195 @@
     </table>
 
     <script>
-        async function loadTasks() {
-            const response = await fetch('/api/tasks');
-            const tasks = await response.json();
-            const tbody = document.getElementById('taskTableBody');
-            tbody.innerHTML = '';
+        // Отображение ошибок сервера
+        async function showError(response) {
+            const messages = {
+                'Invalid parameters': 'Некорректные или повторяющиеся параметры запроса',
+                'Unsupported media type': 'Неподдерживаемый формат запроса',
+                'Bad request': 'Некорректный HTTP-запрос',
+                'Request body too large': 'Слишком большой запрос',
+                'Request headers too large': 'Слишком большие заголовки запроса',
+                'Unsupported expectation': 'Неподдерживаемый заголовок Expect',
+                'Invalid name': 'Некорректное название задачи',
+                'Invalid priority': 'Приоритет должен быть от 1 до 5',
+                'Invalid deadline': 'Некорректная дата',
+                'Invalid ID': 'Некорректный идентификатор',
+                'Invalid status': 'Некорректный статус задачи',
+                'Task not found': 'Задача не найдена',
+                'Task limit reached': 'Достигнут лимит задач'
+            };
 
-            if (tasks.length === 0) {
-                tbody.innerHTML = '<tr><td colspan="6" style="text-align:center;">Нет задач</td></tr>';
-                return;
+            try {
+                const data = await response.json();
+
+                alert(messages[data.error] ||
+                      'Ошибка сервера: ' + response.status);
             }
-
-            tasks.forEach(task => {
-                tbody.innerHTML += `
-                    <tr>
-                        <td>${task.id}</td>
-                        <td>${task.title}</td>
-                        <td>${task.priority}</td>
-                        <td>${task.deadline}</td>
-                        <td>${task.status}</td>
-                        <td><button class="btn-del" onclick="deleteTask(${task.id})">Удалить</button></td>
-                    </tr>
-                `;
-            });
+            catch {
+                alert('Ошибка сервера: ' + response.status);
+            }
         }
 
-        async function addTask() {
-            const title = document.getElementById('title').value;
+        // Получение и отображение задач
+        async function loadTasks() {
+            try {
+                const response = await fetch('/api/tasks');
+
+                if (!response.ok) {
+                    await showError(response);
+                    return;
+                }
+
+                const tasks = await response.json();
+                const tbody = document.getElementById('taskTableBody');
+
+                tbody.innerHTML = '';
+
+                if (tasks.length === 0) {
+                    tbody.innerHTML = '<tr><td colspan="6" style="text-align:center;">Нет задач</td></tr>';
+                    return;
+                }
+
+                tasks.forEach(task => {
+                    const tr = document.createElement('tr');
+
+                    const values = [
+                        task.id,
+                        task.name,
+                        task.priority,
+                        task.deadline || 'Не указан',
+                        task.status ? 'Выполнена' : 'Не выполнена'
+                    ];
+
+                    for (const value of values) {
+                        const cell = document.createElement('td');
+                        cell.textContent = value;
+                        tr.appendChild(cell);
+                    }
+
+                    const btn = document.createElement('button');
+                    btn.className = 'btn-del';
+                    btn.textContent = 'Удалить';
+                    btn.onclick = () => deleteTask(task.id);
+
+                    const cellAction = document.createElement('td');
+                    const edit = document.createElement('button');
+                    edit.textContent = 'Редактировать';
+                    edit.onclick = () => editTask(task);
+                    const toggle = document.createElement('button');
+                    toggle.textContent = task.status ? 'Вернуть' : 'Выполнить';
+                    toggle.onclick = () => changeStatus(task.id, !task.status);
+                    cellAction.appendChild(edit);
+                    cellAction.appendChild(toggle);
+                    cellAction.appendChild(btn);
+                    tr.appendChild(cellAction);
+
+                    tbody.appendChild(tr);
+                });
+            }
+            catch (error) {
+                console.error(error);
+                alert('Не удалось загрузить задачи');
+            }
+        }
+
+        let editingId = null;
+
+        function resetForm() {
+            editingId = null;
+            document.getElementById('name').value = '';
+            document.getElementById('priority').value = '';
+            document.getElementById('deadline').value = '';
+            document.getElementById('formHeading').textContent = 'Добавить задачу';
+            document.getElementById('saveButton').textContent = 'Добавить';
+            document.getElementById('cancelButton').hidden = true;
+        }
+
+        function editTask(task) {
+            editingId = task.id;
+            document.getElementById('name').value = task.name;
+            document.getElementById('priority').value = task.priority;
+            document.getElementById('deadline').value = task.deadline || '';
+            document.getElementById('formHeading').textContent = 'Редактировать задачу #' + task.id;
+            document.getElementById('saveButton').textContent = 'Сохранить';
+            document.getElementById('cancelButton').hidden = false;
+        }
+
+        // Одна форма для создания и редактирования.
+        async function saveTask() {
+            const name = document.getElementById('name').value;
             const priority = document.getElementById('priority').value;
             const deadline = document.getElementById('deadline').value;
 
-            if (!title || !priority) { alert("Заполните название и приоритет"); return; }
+            if (!name || !priority) {
+                alert('Заполните название и приоритет');
+                return;
+            }
 
-            const formData = new URLSearchParams();
-            formData.append('title', title);
-            formData.append('priority', priority);
-            formData.append('deadline', deadline);
-
-            const response = await fetch('/api/tasks', {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-                body: formData
-            });
-
-            if (response.ok) {
-                document.getElementById('title').value = '';
-                document.getElementById('priority').value = '';
-                document.getElementById('deadline').value = '';
-                loadTasks();
+            const id = editingId;
+            const formData = new URLSearchParams({ name, priority, deadline });
+            const url = id === null ? '/api/tasks' : '/api/tasks/' + id;
+            const button = document.getElementById('saveButton');
+            button.disabled = true;
+            try {
+                const response = await fetch(url, {
+                    method: id === null ? 'POST' : 'PUT',
+                    headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+                    body: formData
+                });
+                if (response.ok) {
+                    if (editingId === id) resetForm();
+                    await loadTasks();
+                } else {
+                    await showError(response);
+                }
+            } catch (error) {
+                console.error(error);
+                alert('Не удалось сохранить задачу');
+            } finally {
+                button.disabled = false;
             }
         }
 
-        async function deleteTask(id) {
-            if (!confirm('Удалить задачу?')) return;
-            const response = await fetch('/api/tasks/' + id, { method: 'DELETE' });
-            if (response.ok) loadTasks();
+        async function changeStatus(id, status) {
+            try {
+                const response = await fetch('/api/tasks/' + id + '/status', {
+                    method: 'PATCH',
+                    headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+                    body: new URLSearchParams({ status: String(status) })
+                });
+                if (response.ok) await loadTasks();
+                else await showError(response);
+            } catch (error) {
+                console.error(error);
+                alert('Не удалось изменить статус');
+            }
         }
 
+        // Удаление задачи
+        async function deleteTask(id) {
+            if (!confirm('Удалить задачу?')) return;
+
+            try {
+                const response = await fetch('/api/tasks/' + id, {
+                    method: 'DELETE'
+                });
+
+                if (response.ok) {
+                    if (editingId === id) resetForm();
+                    await loadTasks();
+                }
+                else {
+                    await showError(response);
+                }
+            }
+            catch (error) {
+                console.error(error);
+                alert('Не удалось удалить задачу');
+            }
+        }
+
+        // Загрузка задач при открытии страницы
         window.onload = loadTasks;
     </script>
 </body>
