@@ -85,6 +85,9 @@ void QuickSort(Task* Arg1, string Arg2, int Arg3, bool Arg4)
         case 2:
             QuickSort_string(Arg1, number, 0, Arg3-1, Arg4);
             return;
+        default:
+            cout << "Не существует такого поля!\n";
+            return;
     }// switch
 }//QuickSort
 
@@ -215,6 +218,9 @@ void InsertionSort(Task* Arg1, string Arg2, int Arg3, bool Arg4)
         case 2:
             InsertionSort_string(Arg1, number, Arg3, Arg4);
             return;
+        default:
+            cout << "Не существует такого поля!\n";
+            return;
     }// switch
 }//InsertionSort
 
@@ -290,6 +296,9 @@ void MergeSort(Task* Arg1, string Arg2, int Arg3, bool Arg4)
             return;
         case 2:
             MergeSort_string(Arg1, number,0, Arg3-1, Arg4);
+            return;
+        default:
+            cout << "Не существует такого поля!\n";
             return;
     }// switch
 
@@ -414,8 +423,8 @@ void Merge_string(Task* Arg1, int Arg2, int Arg3, int Arg4, int Arg5, bool Arg6)
     int n1 = Arg4 - Arg3 + 1; 
     int n2 = Arg5 - Arg4;     
 
-    Task* B = new Task[n1+1];
-    Task* C = new Task[n2+1];
+    Task* B = new Task[n1];
+    Task* C = new Task[n2];
 
     for (int k = 0; k < n1; k++)
     { 
@@ -440,6 +449,7 @@ void Merge_string(Task* Arg1, int Arg2, int Arg3, int Arg4, int Arg5, bool Arg6)
         C[k].id_team = Arg1[Arg4 + k + 1].id_team;
     }
 
+    /*
     if(Arg6)
     {
         B[n1].name = "{";
@@ -455,33 +465,51 @@ void Merge_string(Task* Arg1, int Arg2, int Arg3, int Arg4, int Arg5, bool Arg6)
         C[n2].name = "/";
         C[n2].deadline = "/";
     }//else
+    */
 
     int i = 0;
     int j = 0;
 
     for (int k = Arg3; k <= Arg5; k++)
     {
-        if(Arg6 && getattr_string(B[i], Arg2) <= getattr_string(C[j], Arg2))
+
+        if((i == n1 || j == n2))
+        {
+            if (i < n1)
+            {
+                Arg1[k] = B[i];
+                i+=1;
+            }
+            else
+            {
+                Arg1[k] = C[j];
+                j+=1;
+            }
+        }
+
+        if(Arg6 && i < n1 && j < n2 && getattr_string(B[i], Arg2) <= getattr_string(C[j], Arg2))
         {
             Arg1[k] = B[i];
             i+=1;
         }// if
-        else if (Arg6)
+        else if (Arg6 && i < n1 && j < n2)
         {
             Arg1[k] = C[j];
             j+=1;
         }// else
 
-        if(!Arg6 && getattr_string(B[i], Arg2) >= getattr_string(C[j], Arg2))
+        if(!Arg6 && i < n1 && j < n2 && getattr_string(B[i], Arg2) >= getattr_string(C[j], Arg2))
         {
             Arg1[k] = B[i];
             i+=1;
         }// if
-        else if (!Arg6)
+        else if (!Arg6 && i < n1 && j < n2)
         {
             Arg1[k] = C[j];
             j+=1;
         }// else
+
+
     }// for k
 
     delete[] B;
