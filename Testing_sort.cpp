@@ -50,9 +50,6 @@ int main()
 
     cout << "\nВОЗРОСТАНИЕ\n";
     cout << "\nQuicksort\n";
-    cout << "\nid\n";
-    QuickSort(List, "id", N, 1);
-    Print_Task(List, N);
     cout << "\nname\n";
     QuickSort(List, "name", N, 1);
     Print_Task(List, N);
@@ -62,20 +59,10 @@ int main()
     cout << "\ndeadline\n";
     QuickSort(List, "deadline", N, 1);
     Print_Task(List, N);
-    cout << "\nid_human\n";
-    QuickSort(List, "id_human", N, 1);
-    Print_Task(List, N);
-    cout << "\nid_team\n";
-    QuickSort(List, "id_team", N, 1);
-    Print_Task(List, N);
-    cout << "\naddiction_id\n";
-    QuickSort(List, "addiction_id", N, 1);
-    Print_Task(List, N);
+
+
 
     cout <<"\nInsertionSort\n";
-    cout << "\nid\n";
-    InsertionSort(List, "id", N, 1);
-    Print_Task(List, N);
     cout << "\nname\n";
     InsertionSort(List, "name", N, 1);
     Print_Task(List, N);
@@ -85,20 +72,10 @@ int main()
     cout << "\ndeadline\n";
     InsertionSort(List, "deadline", N, 1);
     Print_Task(List, N);
-    cout << "\nid_human\n";
-    InsertionSort(List, "id_human", N, 1);
-    Print_Task(List, N);
-    cout << "\nid_team\n";
-    InsertionSort(List, "id_team", N, 1);
-    Print_Task(List, N);
-    cout << "\naddiction_id\n";
-    InsertionSort(List, "addiction_id", N, 1);
-    Print_Task(List, N);
+
+
 
     cout <<"\nMergeSort\n";
-    cout << "\nid\n";
-    MergeSort(List, "id", N, 1);
-    Print_Task(List, N);
     cout << "\nname\n";
     MergeSort(List, "name", N, 1);
     Print_Task(List, N);
@@ -108,23 +85,12 @@ int main()
     cout << "\ndeadline\n";
     MergeSort(List, "deadline", N, 1);
     Print_Task(List, N);
-    cout << "\nid_human\n";
-    MergeSort(List, "id_human", N, 1);
-    Print_Task(List, N);
-    cout << "\nid_team\n";
-    MergeSort(List, "id_team", N, 1);
-    Print_Task(List, N);
-    cout << "\naddiction_id\n";
-    MergeSort(List, "addiction_id", N, 1);
-    Print_Task(List, N);
+
 
 
 
     cout << "\nУБЫВАНИЕ\n";
     cout << "\nQuicksort\n";
-    cout << "\nid\n";
-    QuickSort(List, "id", N, 0);
-    Print_Task(List, N);
     cout << "\nname\n";
     QuickSort(List, "name", N, 0);
     Print_Task(List, N);
@@ -134,20 +100,8 @@ int main()
     cout << "\ndeadline\n";
     QuickSort(List, "deadline", N, 0);
     Print_Task(List, N);
-    cout << "\nid_human\n";
-    QuickSort(List, "id_human", N, 0);
-    Print_Task(List, N);
-    cout << "\nid_team\n";
-    QuickSort(List, "id_team", N, 0);
-    Print_Task(List, N);
-    cout << "\naddiction_id\n";
-    QuickSort(List, "addiction_id", N, 0);
-    Print_Task(List, N);
 
     cout <<"\nInsertionSort\n";
-    cout << "\nid\n";
-    InsertionSort(List, "id", N, 0);
-    Print_Task(List, N);
     cout << "\nname\n";
     InsertionSort(List, "name", N, 0);
     Print_Task(List, N);
@@ -157,20 +111,9 @@ int main()
     cout << "\ndeadline\n";
     InsertionSort(List, "deadline", N, 0);
     Print_Task(List, N);
-    cout << "\nid_human\n";
-    InsertionSort(List, "id_human", N, 0);
-    Print_Task(List, N);
-    cout << "\nid_team\n";
-    InsertionSort(List, "id_team", N, 0);
-    Print_Task(List, N);
-    cout << "\naddiction_id\n";
-    InsertionSort(List, "addiction_id", N, 0);
-    Print_Task(List, N);
+
 
     cout <<"\nMergeSort\n";
-    cout << "\nid\n";
-    MergeSort(List, "id", N, 0);
-    Print_Task(List, N);
     cout << "\nname\n";
     MergeSort(List, "name", N, 0);
     Print_Task(List, N);
@@ -180,14 +123,7 @@ int main()
     cout << "\ndeadline\n";
     MergeSort(List, "deadline", N, 0);
     Print_Task(List, N);
-    cout << "\nid_human\n";
-    MergeSort(List, "id_human", N, 0);
-    Print_Task(List, N);
-    cout << "\nid_team\n";
-    MergeSort(List, "id_team", N, 0);
-    Print_Task(List, N);
-    cout << "\naddiction_id\n";
-    MergeSort(List, "addiction_id", N, 0);
-    Print_Task(List, N);
+
+
     return 0;
 }// main

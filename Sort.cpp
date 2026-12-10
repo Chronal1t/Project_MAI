@@ -20,20 +20,12 @@ int type_to_code(int Arg1)
     //3 - bool
     switch (Arg1)
     {
-    case 0:
-        return 1;
     case 1:
         return 2;
     case 2:
         return 1;
     case 4:
         return 2;
-    case 5:
-        return 1;
-    case 6:
-        return 1;
-    case 7:
-        return 1;
     default:
         return -1;
     }//switch
@@ -41,10 +33,6 @@ int type_to_code(int Arg1)
 
 int translate_to_number(string Arg1)
 {
-    if (Arg1 == "id")
-    {
-        return 0;
-    }// if
     if (Arg1 == "name")
     {
         return 1;
@@ -57,34 +45,12 @@ int translate_to_number(string Arg1)
     {
         return 4;
     }// if
-    if (Arg1 == "id_human")
-    {
-        return 5;
-    }// if
-    if (Arg1 == "id_team")
-    {
-        return 6;
-    }// if
-    if (Arg1 == "addiction_id")
-    {
-        return 7;
-    }// if
     return -1;
 }// translate_to_number
 
 int getattr_int(Task &Arg1, int Arg2)
 {
-    switch (Arg2)
-    {
-    case 0:
-        return Arg1.id;
-    case 2:
-        return Arg1.priority;
-    case 5:
-        return Arg1.id_human;
-    case 6:
-        return Arg1.id_team;
-    }//switch
+    return Arg1.priority;
 }//getattr_int
 
 string getattr_string(Task &Arg1, int Arg2)

@@ -34,6 +34,7 @@ void DFS(int index, int **Matr1, int Size, bool* visit, bool &F, stack<int> &sta
             DFS(i, Matr1, Size, visit, F, stack);
         }
     }
+    stack.pop();
 }
 
 bool Addit(int **Matr1, int Size)
