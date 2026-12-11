@@ -10,8 +10,8 @@ namespace
 
 using QueryResult = std::unique_ptr<PGresult, decltype(&PQclear)>;
 
-QueryResult query(PGconn& connection, const char* sql, int parameterCount,
-                  const char* const* parameters)
+QueryResult executeQuery(PGconn& connection, const char* sql, int parameterCount,
+                         const char* const* parameters)
 {
     // Отправляем SQL и значения отдельно. Входные значения и результат передаются как текст
     PGresult* response = PQexecParams(&connection, sql, parameterCount, nullptr,
@@ -21,6 +21,13 @@ QueryResult query(PGconn& connection, const char* sql, int parameterCount,
     {
         throw std::runtime_error(PQerrorMessage(&connection));
     }
+    return result;
+}
+
+QueryResult query(PGconn& connection, const char* sql, int parameterCount,
+                  const char* const* parameters)
+{
+    QueryResult result = executeQuery(connection, sql, parameterCount, parameters);
     if (PQresultStatus(result.get()) != PGRES_TUPLES_OK)
     {
         throw std::runtime_error(PQresultErrorMessage(result.get()));
@@ -149,6 +156,43 @@ std::optional<StoredTask> updateTask(PGconn& connection, int id, int scopeId,
     return readTask(result.get(), 0);
 }
 
+// Удаляем задачу только из указанной области
+DeleteResult deleteTask(PGconn& connection, int id, int scopeId, const char* condition)
+{
+    if (id <= 0 || scopeId <= 0)
+    {
+        throw std::invalid_argument("Task and workspace IDs must be positive.");
+    }
+
+    const std::string idText = std::to_string(id);
+    const std::string scopeText = std::to_string(scopeId);
+    const char* parameters[] = {idText.c_str(), scopeText.c_str()};
+    std::string sql = "DELETE FROM public.tasks WHERE id = $1 AND ";
+    sql += condition;
+    sql += " RETURNING id";
+
+    QueryResult result = executeQuery(connection, sql.c_str(), 2, parameters);
+    if (PQresultStatus(result.get()) == PGRES_TUPLES_OK)
+    {
+        if (PQntuples(result.get()) == 0)
+        {
+            return DeleteResult::NotFound;
+        }
+        return DeleteResult::Deleted;
+    }
+
+    // Проверяем код ошибки и имя внешнего ключа, который запретил удаление
+    const char* code = PQresultErrorField(result.get(), PG_DIAG_SQLSTATE);
+    const char* constraint = PQresultErrorField(result.get(), PG_DIAG_CONSTRAINT_NAME);
+    if (code && constraint &&
+        (std::string(code) == "23001" || std::string(code) == "23503") &&
+        std::string(constraint) == "task_dependencies_prerequisite_fk")
+    {
+        return DeleteResult::HasDependencies;
+    }
+    throw std::runtime_error(PQresultErrorMessage(result.get()));
+}
+
 } // namespace
 
 // Добавление задачи и получение её ID
@@ -243,6 +287,16 @@ std::optional<StoredTask> updateTeamTask(PGconn& connection, int id, int teamId,
     const std::string& name, int priority, const std::string& deadline)
 {
     return updateTask(connection, id, teamId, name, priority, deadline, "team_id = $5");
+}
+
+DeleteResult deletePersonalTask(PGconn& connection, int id, int ownerId)
+{
+    return deleteTask(connection, id, ownerId, "owner_id = $2 AND team_id IS NULL");
+}
+
+DeleteResult deleteTeamTask(PGconn& connection, int id, int teamId)
+{
+    return deleteTask(connection, id, teamId, "team_id = $2");
 }
 
 } // namespace storage

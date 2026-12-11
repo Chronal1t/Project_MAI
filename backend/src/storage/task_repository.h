@@ -53,4 +53,16 @@ std::optional<StoredTask> updatePersonalTask(PGconn& connection, int id, int own
 std::optional<StoredTask> updateTeamTask(PGconn& connection, int id, int teamId,
     const std::string& name, int priority, const std::string& deadline);
 
+// Результат удаления. Другие ошибки базы передаём как исключения
+enum class DeleteResult
+{
+    Deleted,
+    NotFound,
+    HasDependencies
+};
+
+// При HasDependencies внутри явно открытой транзакции нужен откат
+DeleteResult deletePersonalTask(PGconn& connection, int id, int ownerId);
+DeleteResult deleteTeamTask(PGconn& connection, int id, int teamId);
+
 } // namespace storage
