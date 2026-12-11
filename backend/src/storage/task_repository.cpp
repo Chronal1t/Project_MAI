@@ -103,6 +103,52 @@ std::vector<StoredTask> findTasks(PGconn& connection, const char* condition, int
     return tasks;
 }
 
+// Редактирование задачи с проверкой её принадлежности в самом запросе
+std::optional<StoredTask> updateTask(PGconn& connection, int id, int scopeId,
+    const std::string& name, int priority, const std::string& deadline, const char* condition)
+{
+    if (id <= 0 || scopeId <= 0)
+    {
+        throw std::invalid_argument("Task and workspace IDs must be positive.");
+    }
+    if (name.find_first_not_of(" \t\r\n") == std::string::npos)
+    {
+        throw std::invalid_argument("Task name must not be blank.");
+    }
+    if (priority < 1 || priority > 5)
+    {
+        throw std::invalid_argument("Task priority must be between 1 and 5.");
+    }
+    if (name.find('\0') != std::string::npos || deadline.find('\0') != std::string::npos)
+    {
+        throw std::invalid_argument("Task text must not contain a null byte.");
+    }
+    if (!deadline.empty() && deadline.find_first_not_of(" \t\r\n") == std::string::npos)
+    {
+        throw std::invalid_argument("Task deadline must be empty or contain a value.");
+    }
+
+    const std::string idText = std::to_string(id);
+    const std::string scopeText = std::to_string(scopeId);
+    const std::string priorityText = std::to_string(priority);
+    const char* parameters[] = {name.c_str(), priorityText.c_str(), nullptr, idText.c_str(), scopeText.c_str()};
+    if (!deadline.empty())
+    {
+        parameters[2] = deadline.c_str();
+    }
+
+    // Меняем только три поля и возвращаем обновлённую строку
+    std::string sql = "UPDATE public.tasks SET name = $1, priority = $2, deadline = $3 WHERE id = $4 AND ";
+    sql += condition;
+    sql += " RETURNING id, owner_id, team_id, name, priority, status, deadline";
+    QueryResult result = query(connection, sql.c_str(), 5, parameters);
+    if (PQntuples(result.get()) == 0)
+    {
+        return std::nullopt;
+    }
+    return readTask(result.get(), 0);
+}
+
 } // namespace
 
 // Добавление задачи и получение её ID
@@ -184,6 +230,19 @@ std::vector<StoredTask> findPersonalTasksByOwnerId(PGconn& connection, int owner
 std::vector<StoredTask> findTasksByTeamId(PGconn& connection, int teamId)
 {
     return findTasks(connection, "team_id = $1", teamId);
+}
+
+std::optional<StoredTask> updatePersonalTask(PGconn& connection, int id, int ownerId,
+    const std::string& name, int priority, const std::string& deadline)
+{
+    return updateTask(connection, id, ownerId, name, priority, deadline,
+        "owner_id = $5 AND team_id IS NULL");
+}
+
+std::optional<StoredTask> updateTeamTask(PGconn& connection, int id, int teamId,
+    const std::string& name, int priority, const std::string& deadline)
+{
+    return updateTask(connection, id, teamId, name, priority, deadline, "team_id = $5");
 }
 
 } // namespace storage

@@ -45,4 +45,12 @@ std::vector<StoredTask> findPersonalTasksByOwnerId(PGconn& connection, int owner
 // Все задачи команды, в том числе без исполнителя
 std::vector<StoredTask> findTasksByTeamId(PGconn& connection, int teamId);
 
+// Меняем название, приоритет и срок личной задачи владельца
+std::optional<StoredTask> updatePersonalTask(PGconn& connection, int id, int ownerId,
+    const std::string& name, int priority, const std::string& deadline);
+
+// Меняем название, приоритет и срок задачи в указанной команде
+std::optional<StoredTask> updateTeamTask(PGconn& connection, int id, int teamId,
+    const std::string& name, int priority, const std::string& deadline);
+
 } // namespace storage
