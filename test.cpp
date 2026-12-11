@@ -31,7 +31,23 @@ void test_linear_search() {
     // Ищем несуществующий ID
     int no_id_idx = Search::linear_Search_By_Id(tasks, 3, 99);
     assert(no_id_idx == -1);
+    const Task russianTasks[] = {
+    {1, u8"  Сдать ОТЧЁТ  ", 3, "2026-01-01", false, 1, 1, 0},
+    {2, u8"Купить билеты", 2, "2026-01-02", false, 1, 1, 0},
+    {3, u8"Проверить отчёт", 1, "2026-01-03", false, 1, 1, 0}
+    };
 
+    int russianCount = 0;
+    int* russianResult = Search::linear_Search_By_Name(
+        russianTasks, 3, u8"  ОтЧёТ  ", russianCount
+    );
+
+    assert(russianCount == 2);
+    assert(russianResult[0] == 0);
+    assert(russianResult[1] == 2);
+
+    delete[] russianResult;
+        
     cout << "Test Linear Search: PASSED" << endl;
 }
 
@@ -52,6 +68,25 @@ void test_binary_search() {
     // Ищем несуществующий ID=5
     int no_idx = Search::binary_Search_By_Id(sortedTasks, 4, 5);
     assert(no_idx == -1);
+
+
+    Task russianTasks[] = {
+    {1, u8"яблоко", 1, "2026-01-01", false, 1, 1, 0},
+    {2, u8"  Арбуз  ", 1, "2026-01-01", false, 1, 1, 0},
+    {3, u8"Груша", 1, "2026-01-01", false, 1, 1, 0}
+    };
+
+    InsertionSort(russianTasks, "name", 3, true);
+    //MergeSort(russianTasks, "name", 3, true);
+
+    assert(russianTasks[0].id == 2);
+    assert(russianTasks[1].id == 3);
+    assert(russianTasks[2].id == 1);
+
+    int index = Search::binary_Search_By_NAME_Exact(russianTasks, 3, u8"ЯБЛОКО");
+    assert(index == 2);
+    assert(Search::binary_Search_By_NAME_Exact(russianTasks, 3, u8"дыня") == -1);
+
 
     cout << "Test Binary Search: PASSED" << endl;
 }
@@ -161,12 +196,64 @@ void test_sort(void (*sortTasks)(Task*, string, int, bool)) {
     assert(single.priority == original[0].priority);
 }
 
+
+void test_top_n() {
+    Task tasks[] = {
+        {4, "Task D", 1, "2026-03-02", false, 1, 1, 0},
+        {3, "Task C", 1, "2026-03-01", false, 1, 1, 0},
+        {2, "Task B", 1, "2026-03-01", false, 1, 1, 0},
+        {1, "Task A", 1, "2026-03-01", false, 1, 1, 0}
+    };
+
+    BST tree;
+    for (const Task& task : tasks) {
+        tree.insert(task);
+    }
+
+    int count = 0;
+    Task* top = tree.extractTopN(2, count);
+    assert(count == 2);
+
+    MergeSort(tasks, "id", 4, true);
+    MergeSort(tasks, "deadline", 4, true);
+    MergeSort(tasks, "priority", 4, true);
+
+    assert(tasks[0].id == 1);
+    assert(tasks[1].id == 2);
+    assert(top[0].id == tasks[0].id);
+    assert(top[1].id == tasks[1].id);
+    delete[] top;
+
+    top = tree.extractTopN(0, count);
+    assert(count == 0);
+    delete[] top;
+
+    cout << "Test Top-N: PASSED" << endl;
+}
+
+
+void test_empty_search() {
+    assert(Search::linear_Search_By_Id(nullptr, 0, 1) == -1);
+    assert(Search::binary_Search_By_Id(nullptr, 0, 1) == -1);
+    assert(Search::binary_Search_By_NAME_Exact(nullptr, 0, u8"Отчёт") == -1);
+
+    int count = -1;
+    int* result = Search::linear_Search_By_Name(nullptr, 0, u8"Отчёт", count);
+    assert(count == 0);
+    delete[] result;
+
+    cout << "Test Empty Search: PASSED" << endl;
+}
+
+
 int main() {
     cout << "--- Running all tests ---" << endl;
 
     test_linear_search();
     test_binary_search();
+    test_empty_search();
     test_bst();
+    test_top_n();
 
     test_sort(QuickSort);
     cout << "Test QuickSort: PASSED" << endl;
@@ -178,3 +265,6 @@ int main() {
     cout << "--- All tests passed! ---" << endl;
     return 0;
 }
+
+
+/*g++ -std=c++14 -Iinclude test.cpp src/Search.cpp src/BST.cpp src/Sort.cpp -o test_app.exe && ./test_app.exe*/

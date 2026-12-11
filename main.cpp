@@ -1,5 +1,5 @@
 
-/*g++ -O2 -Iinclude src/Search.cpp src/BST.cpp main.cpp -o bench_app*/
+/*g++ -std=c++14 -O2 -Iinclude main.cpp src/Search.cpp src/BST.cpp src/Sort.cpp -o bench_app.exe && ./bench_app.exe*/
 /*./bench_app.exe*/
 
 
@@ -11,6 +11,7 @@
 #include "Task.h"
 #include "Search.h"
 #include "BST.h"
+#include "Sort.h"
 
 using namespace std;
 using namespace std::chrono;
@@ -54,17 +55,17 @@ int main() {
         auto end = high_resolution_clock::now();
         double linearTime = duration<double, milli>(end - start).count();
 
-        // --- 2. БИНАРНЫЙ ПОИСК ---
-        // Сначала сортируем массив по ID (обязательное условие для бинарного поиска)
+      
+       // --- 2. БИНАРНЫЙ ПОИСК ---
+        // Сначала сортируем копию массива по ID.
         Task* sortedTasks = new Task[n];
         copy(tasks, tasks + n, sortedTasks);
-        sort(sortedTasks, sortedTasks + n, [](const Task& a, const Task& b) {
-            return a.id < b.id;
-        });
+        QuickSort(sortedTasks, "id", n, true);
 
         start = high_resolution_clock::now();
-        Search::binary_Search_By_Id(sortedTasks, n, -999); // Ищем тот же отсутствующий ID
+        Search::binary_Search_By_Id(sortedTasks, n, -999);
         end = high_resolution_clock::now();
+
         double binaryTime = duration<double, milli>(end - start).count();
 
         // --- 3. BST (Вставка всех + извлечение топ-10) ---
@@ -78,21 +79,22 @@ int main() {
         end = high_resolution_clock::now();
         double bstTime = duration<double, milli>(end - start).count();
 
-        // --- 4. ПОЛНАЯ СОРТИРОВКА (для сравнения с BST) ---
-        // Используем встроенную сортировку (т.к. сортировки 4-го участника пока нет)
-        start = high_resolution_clock::now();
+         // --- 4. ПОЛНАЯ СОРТИРОВКА (для сравнения с BST) ---
         Task* copyTasks = new Task[n];
         copy(tasks, tasks + n, copyTasks);
-        sort(copyTasks, copyTasks + n, [](const Task& a, const Task& b) {
-            if (a.priority != b.priority) return a.priority < b.priority;
-            if (a.deadline != b.deadline) return a.deadline < b.deadline;
-            return a.id < b.id;
-        });
 
-        // Берем первые 10
+        start = high_resolution_clock::now();
+
+        // Сортируем от младшего ключа к главному.
+        MergeSort(copyTasks, "id", n, true);
+        MergeSort(copyTasks, "deadline", n, true);
+        MergeSort(copyTasks, "priority", n, true);
+
+        // Берём первые 10 задач или все задачи, если их меньше 10.
         const int topSize = min(10, n);
         Task* top10 = new Task[topSize];
         copy(copyTasks, copyTasks + topSize, top10);
+
         end = high_resolution_clock::now();
         double sortTime = duration<double, milli>(end - start).count();
 

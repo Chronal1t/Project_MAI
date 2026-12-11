@@ -172,3 +172,4 @@ int main()
         cout << flush;
     }
 }
+/*g++ -std=c++14 -O2 -Iinclude benchmarks.cpp src/Search.cpp src/BST.cpp src/Sort.cpp -o benchmark.exe && ./benchmark.exe | tee benchmark_results_updated.txt*/

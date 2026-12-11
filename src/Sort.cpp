@@ -1,6 +1,10 @@
 #include "Sort.h"
+#include "Search.h"
 #include <iostream>
 
+#include <stdexcept>
+
+/*g++ -std=c++14 -Iinclude test.cpp src/Search.cpp src/BST.cpp src/Sort.cpp -o test_app.exe && ./test_app.exe*/
 using namespace std;
 
 #define INFINITY 1000000000
@@ -86,6 +90,8 @@ int getattr_int(Task &Arg1, int Arg2)
         return Arg1.id_team;
     case 7:
         return Arg1.addiction_id;
+    default:
+        throw std::invalid_argument("Unknown integer sort field");    
     }//switch
 }//getattr_int
 
@@ -94,9 +100,11 @@ string getattr_string(Task &Arg1, int Arg2)
     switch (Arg2)
     {
     case 1:
-        return Arg1.name;
+        return Search::normalize(Arg1.name);
     case 4:
         return Arg1.deadline;
+    default:
+        throw std::invalid_argument("Unknown string sort field");
     }//switch
 }//getattr_string
 
@@ -451,7 +459,65 @@ void Merge_int(Task* Arg1, int Arg2, int Arg3, int Arg4, int Arg5, bool Arg6)
     delete[] C;
 }//Merge_int
 
+
+
+void Merge_string(Task* tasks, int field, int left, int middle,
+                  int right, bool ascending)
+{
+    int leftSize = middle - left + 1;
+    int rightSize = right - middle;
+    Task* first = new Task[leftSize];
+    Task* second = new Task[rightSize];
+
+    for (int i = 0; i < leftSize; i++)
+    {
+        first[i] = tasks[left + i];
+    }
+
+    for (int j = 0; j < rightSize; j++)
+    {
+        second[j] = tasks[middle + 1 + j];
+    }
+
+    int i = 0;
+    int j = 0;
+    int k = left;
+
+    while (i < leftSize && j < rightSize)
+    {
+        string firstKey = getattr_string(first[i], field);
+        string secondKey = getattr_string(second[j], field);
+
+        if ((ascending && firstKey <= secondKey) ||
+            (!ascending && firstKey >= secondKey))
+        {
+            tasks[k++] = first[i++];
+        }
+        else
+        {
+            tasks[k++] = second[j++];
+        }
+    }
+
+    while (i < leftSize)
+    {
+        tasks[k++] = first[i++];
+    }
+
+    while (j < rightSize)
+    {
+        tasks[k++] = second[j++];
+    }
+
+    delete[] first;
+    delete[] second;
+}
+
+
+
+/*
 void Merge_string(Task* Arg1, int Arg2, int Arg3, int Arg4, int Arg5, bool Arg6)
+
 {
     int n1 = Arg4 - Arg3 + 1; 
     int n2 = Arg5 - Arg4;     
@@ -531,3 +597,4 @@ void Merge_string(Task* Arg1, int Arg2, int Arg3, int Arg4, int Arg5, bool Arg6)
     delete[] B;
     delete[] C;
 }//Merge_string
+*/
