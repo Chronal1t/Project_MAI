@@ -28,10 +28,10 @@ QueryResult query(PGconn& connection, const char* sql, int parameterCount,
     return result;
 }
 
-// Преобразование текстового числа из первой строки результата
-int readInt(const PGresult* result, int column)
+// Преобразование текстового числа из выбранной строки результата
+int readInt(const PGresult* result, int row, int column)
 {
-    const std::string text = PQgetvalue(result, 0, column);
+    const std::string text = PQgetvalue(result, row, column);
     std::size_t position = 0;
     const int value = std::stoi(text, &position);
     if (position != text.size())
@@ -42,13 +42,111 @@ int readInt(const PGresult* result, int column)
 }
 
 // Ноль в C++ означает, что в базе ID не задан
-int readId(const PGresult* result, int column)
+int readId(const PGresult* result, int row, int column)
 {
-    if (PQgetisnull(result, 0, column))
+    if (PQgetisnull(result, row, column))
     {
         return 0;
     }
-    return readInt(result, column);
+    return readInt(result, row, column);
+}
+
+// Один порядок столбцов для чтения задачи по ID и для списков
+QueryResult selectTasks(PGconn& connection, const char* condition, int id)
+{
+    const std::string idText = std::to_string(id);
+    const char* parameters[] = {idText.c_str()};
+    std::string sql = "SELECT id, owner_id, team_id, name, priority, status, deadline "
+                      "FROM public.tasks WHERE ";
+    sql += condition;
+    return query(connection, sql.c_str(), 1, parameters);
+}
+
+StoredTask readTask(const PGresult* result, int row)
+{
+    // PostgreSQL возвращает BOOLEAN в текстовом виде как t или f
+    const std::string status = PQgetvalue(result, row, 5);
+    if (status != "t" && status != "f")
+    {
+        throw std::runtime_error("Expected a boolean in the PostgreSQL result.");
+    }
+
+    StoredTask task;
+    task.id = readInt(result, row, 0);
+    task.ownerId = readId(result, row, 1);
+    task.teamId = readId(result, row, 2);
+    task.name = PQgetvalue(result, row, 3);
+    task.priority = readInt(result, row, 4);
+    task.status = (status == "t");
+    if (!PQgetisnull(result, row, 6))
+    {
+        task.deadline = PQgetvalue(result, row, 6);
+    }
+    return task;
+}
+
+std::vector<StoredTask> findTasks(PGconn& connection, const char* condition, int id)
+{
+    if (id <= 0)
+    {
+        throw std::invalid_argument("Task list owner or team ID must be positive.");
+    }
+
+    QueryResult result = selectTasks(connection, condition, id);
+    const int count = PQntuples(result.get());
+    std::vector<StoredTask> tasks;
+    tasks.reserve(static_cast<std::size_t>(count));
+    for (int row = 0; row < count; ++row)
+    {
+        tasks.push_back(readTask(result.get(), row));
+    }
+    return tasks;
+}
+
+// Редактирование задачи с проверкой её принадлежности в самом запросе
+std::optional<StoredTask> updateTask(PGconn& connection, int id, int scopeId,
+    const std::string& name, int priority, const std::string& deadline, const char* condition)
+{
+    if (id <= 0 || scopeId <= 0)
+    {
+        throw std::invalid_argument("Task and workspace IDs must be positive.");
+    }
+    if (name.find_first_not_of(" \t\r\n") == std::string::npos)
+    {
+        throw std::invalid_argument("Task name must not be blank.");
+    }
+    if (priority < 1 || priority > 5)
+    {
+        throw std::invalid_argument("Task priority must be between 1 and 5.");
+    }
+    if (name.find('\0') != std::string::npos || deadline.find('\0') != std::string::npos)
+    {
+        throw std::invalid_argument("Task text must not contain a null byte.");
+    }
+    if (!deadline.empty() && deadline.find_first_not_of(" \t\r\n") == std::string::npos)
+    {
+        throw std::invalid_argument("Task deadline must be empty or contain a value.");
+    }
+
+    const std::string idText = std::to_string(id);
+    const std::string scopeText = std::to_string(scopeId);
+    const std::string priorityText = std::to_string(priority);
+    const char* parameters[] = {name.c_str(), priorityText.c_str(), nullptr, idText.c_str(), scopeText.c_str()};
+    if (!deadline.empty())
+    {
+        parameters[2] = deadline.c_str();
+    }
+
+    // Меняем только три поля и возвращаем обновлённую строку
+    std::string sql = "UPDATE public.tasks SET name = $1, priority = $2, deadline = $3 WHERE id = $4 AND ";
+    sql += condition;
+    sql += " RETURNING id, owner_id, team_id, name, priority, status, deadline";
+    QueryResult result = query(connection, sql.c_str(), 5, parameters);
+    if (PQntuples(result.get()) == 0)
+    {
+        return std::nullopt;
+    }
+    return readTask(result.get(), 0);
 }
 
 } // namespace
@@ -104,41 +202,47 @@ int createTask(PGconn& connection, const NewTask& task)
     {
         throw std::runtime_error("INSERT did not return the task ID.");
     }
-    return readInt(result.get(), 0);
+    return readInt(result.get(), 0, 0);
 }
 
 // Чтение задачи по ID
 std::optional<StoredTask> findTaskById(PGconn& connection, int id)
 {
-    const std::string taskId = std::to_string(id);
-    const char* parameters[] = {taskId.c_str()};
-    const char* sql = "SELECT id, owner_id, team_id, name, priority, status, deadline FROM public.tasks WHERE id = $1";
-    QueryResult result = query(connection, sql, 1, parameters);
+    QueryResult result = selectTasks(connection, "id = $1", id);
     if (PQntuples(result.get()) == 0)
     {
         return std::nullopt;
     }
 
-    // PostgreSQL возвращает BOOLEAN в текстовом виде как t или f
-    const std::string status = PQgetvalue(result.get(), 0, 5);
-    if (status != "t" && status != "f")
-    {
-        throw std::runtime_error("Expected a boolean in the PostgreSQL result.");
-    }
+    return readTask(result.get(), 0);
+}
 
-    // Заполняем поля по порядку столбцов в SELECT
-    StoredTask task;
-    task.id = readInt(result.get(), 0);
-    task.ownerId = readId(result.get(), 1);
-    task.teamId = readId(result.get(), 2);
-    task.name = PQgetvalue(result.get(), 0, 3);
-    task.priority = readInt(result.get(), 4);
-    task.status = (status == "t");
-    if (!PQgetisnull(result.get(), 0, 6))
-    {
-        task.deadline = PQgetvalue(result.get(), 0, 6);
-    }
-    return task;
+std::vector<StoredTask> findTasksByOwnerId(PGconn& connection, int ownerId)
+{
+    return findTasks(connection, "owner_id = $1", ownerId);
+}
+
+std::vector<StoredTask> findPersonalTasksByOwnerId(PGconn& connection, int ownerId)
+{
+    return findTasks(connection, "owner_id = $1 AND team_id IS NULL", ownerId);
+}
+
+std::vector<StoredTask> findTasksByTeamId(PGconn& connection, int teamId)
+{
+    return findTasks(connection, "team_id = $1", teamId);
+}
+
+std::optional<StoredTask> updatePersonalTask(PGconn& connection, int id, int ownerId,
+    const std::string& name, int priority, const std::string& deadline)
+{
+    return updateTask(connection, id, ownerId, name, priority, deadline,
+        "owner_id = $5 AND team_id IS NULL");
+}
+
+std::optional<StoredTask> updateTeamTask(PGconn& connection, int id, int teamId,
+    const std::string& name, int priority, const std::string& deadline)
+{
+    return updateTask(connection, id, teamId, name, priority, deadline, "team_id = $5");
 }
 
 } // namespace storage
