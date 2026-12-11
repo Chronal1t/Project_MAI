@@ -3,148 +3,438 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>Менеджер Задач</title>
-    <link rel="stylesheet" href="style.css">
+    <title>Task Manager</title>
+    <style>
+        /* Основные цвета и размеры */
+        :root {
+            color-scheme: light;
+            --bg: #f5f7fb; --surface: #fff; --text: #17243b;
+            --muted: #627087; --border: #dce3ed; --primary: #2857b8;
+            --primary-light: #edf3ff; --danger: #a62e3a; --green: #18764b;
+            --radius: 12px;
+        }
+        * { box-sizing: border-box; }
+        [hidden] { display: none !important; }
+        body { margin: 0; background: var(--bg); color: var(--text); font: 14px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif; }
+        h1, h2, h3, h4, p { margin: 0; }
+        h1 { font-size: clamp(26px, 3vw, 34px); letter-spacing: -.03em; line-height: 1.2; }
+        h2, h3 { font-size: 17px; font-weight: 650; }
+        h4 { font-size: 15px; font-weight: 650; }
+        p + p { margin-top: 8px; }
+        .muted, .hint { color: var(--muted); }
+        .hint { font-size: 13px; }
+        a { color: var(--primary); }
+        .layout { min-height: 100vh; display: grid; grid-template-columns: 220px minmax(0, 1fr); }
+        .sidebar { position: sticky; top: 0; height: 100vh; background: var(--surface); border-right: 1px solid var(--border); display: flex; flex-direction: column; padding: 24px 14px; }
+        .brand { display: flex; align-items: center; gap: 10px; padding: 0 8px 26px; font-size: 17px; font-weight: 750; letter-spacing: -.02em; }
+        .brand-mark { width: 36px; height: 36px; border-radius: 9px; background: var(--primary); color: white; display: grid; place-items: center; flex: none; }
+        .brand-mark svg { width: 23px; height: 23px; stroke: currentColor; fill: none; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+        .nav-caption { padding: 0 10px 8px; color: var(--muted); font-size: 11px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; }
+        .nav { display: grid; gap: 4px; }
+        .nav a { display: flex; gap: 10px; align-items: center; text-decoration: none; padding: 11px 10px; border-radius: 8px; color: #43516a; font-weight: 550; white-space: nowrap; }
+        .nav svg { width: 19px; height: 19px; flex: none; stroke: currentColor; fill: none; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+        .nav a:hover { background: #f1f4f9; }
+        .nav a[aria-current="page"] { background: var(--primary-light); color: var(--primary); font-weight: 700; }
+        .sidebar-footer { margin-top: auto; padding: 16px 10px 0; border-top: 1px solid var(--border); color: var(--muted); font-size: 12px; }
+        main { min-width: 0; width: 100%; max-width: 1500px; padding: 30px clamp(16px, 3vw, 44px) 48px; margin: 0 auto; }
+        .page-heading { margin-bottom: 22px; display: flex; justify-content: space-between; align-items: center; gap: 16px; }
+        .page-heading p { margin-top: 6px; color: var(--muted); }
+        .panel, .form-container { border: 1px solid var(--border); border-radius: var(--radius); padding: 20px; margin-bottom: 16px; background: var(--surface); min-width: 0; }
+        .panel h3, .form-container h3 { margin-bottom: 14px; }
+        .form-grid { display: grid; grid-template-columns: minmax(0, 2fr) minmax(120px, .75fr) minmax(140px, 1fr); align-items: end; gap: 12px; }
+        label { display: grid; gap: 6px; color: #47566d; font-size: 13px; font-weight: 550; min-width: 0; }
+        input, select, button { font: inherit; }
+        input:not([type="checkbox"]), select { min-width: 0; width: 100%; border: 1px solid #cbd5e2; background: white; color: var(--text); border-radius: 7px; padding: 8px 11px; min-height: 39px; }
+        input::placeholder { color: #7a8798; }
+        input:disabled, select:disabled { background: #f1f3f6; color: var(--muted); }
+        select[multiple] { min-height: 82px; }
+        input[type="checkbox"] { accent-color: var(--primary); width: 16px; height: 16px; margin: 0; }
+        input[type="file"] { max-width: 100%; padding: 8px; }
+        input[type="file"]::file-selector-button { border: 0; border-radius: 5px; background: var(--primary-light); color: var(--primary); padding: 7px 10px; margin-right: 10px; cursor: pointer; }
+        button { border: 1px solid #cbd5e2; border-radius: 7px; background: white; color: #35465e; font-weight: 600; padding: 8px 12px; min-height: 36px; cursor: pointer; white-space: nowrap; }
+        button:hover:not(:disabled) { background: #f0f4f9; }
+        button:disabled { cursor: not-allowed; opacity: .58; }
+        .btn-primary { background: var(--primary); border-color: var(--primary); color: white; }
+        .btn-primary:hover:not(:disabled) { background: #20489e; }
+        .btn-secondary { background: white; }
+        .btn-del { color: var(--danger); background: #fff; border-color: #e8cdd0; }
+        .btn-del:hover:not(:disabled) { background: #fceef0; }
+        .btn-toggle { color: var(--green); border-color: #bdddcf; }
+        :focus-visible { outline: 3px solid #92b8ff; outline-offset: 2px; }
+        .actions { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-top: 14px; }
+        .actions #foundCount { margin-left: auto; font-size: 13px; color: var(--muted); }
+        .filter-grid { display: grid; gap: 12px; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); align-items: end; }
+        .quick-filters { grid-template-columns: minmax(180px, 2fr) minmax(125px, 1fr) minmax(100px, 1fr); }
+        details { margin-top: 14px; border-top: 1px solid var(--border); padding-top: 12px; }
+        summary { cursor: pointer; color: var(--primary); font-weight: 600; }
+        details .filter-grid { margin-top: 12px; }
+        .check-label { display: flex; flex-direction: row; align-items: center; align-self: end; min-height: 39px; }
+        .table-panel { padding: 0; overflow: hidden; }
+        .table-heading { padding: 16px 20px; border-bottom: 1px solid var(--border); display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+        .table-heading h3 { margin: 0; }
+        .table-wrap { overflow: auto; }
+        table { border-collapse: collapse; width: 100%; min-width: 820px; font-size: 13px; }
+        th { text-align: left; background: #f5f7fa; color: #55647a; font-size: 12px; font-weight: 650; white-space: nowrap; }
+        th, td { padding: 12px 10px; border-bottom: 1px solid #e8edf4; vertical-align: middle; }
+        th:first-child, td:first-child { padding-left: 20px; }
+        th:last-child, td:last-child { padding-right: 20px; }
+        td:nth-child(2) { min-width: 160px; max-width: 310px; font-weight: 600; overflow-wrap: anywhere; }
+        td:nth-child(4), td:nth-child(5), td:nth-child(6) { min-width: 95px; overflow-wrap: anywhere; }
+        td:nth-child(6) { max-width: 200px; }
+        tr:last-child td { border-bottom: 0; }
+        tbody tr:hover { background: #fafbfd; }
+        .task-actions { min-width: 190px; }
+        .task-actions button { padding: 5px 8px; font-size: 12px; min-height: 30px; margin: 3px 4px 3px 0; }
+        .priority-cell { font-weight: 700; font-variant-numeric: tabular-nums; }
+        .p1 { color: var(--danger); } .p2 { color: #a56015; }
+        .state-done { color: var(--green); } .state-blocked, .overdue { color: var(--danger); } .state-open { color: var(--muted); }
+        .stats-grid { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 14px; margin-bottom: 20px; }
+        .stats-grid > div { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 22px; font-weight: 550; color: var(--muted); }
+        .stats-grid strong { display: block; font-size: 38px; line-height: 1.25; color: var(--text); margin-top: 8px; font-variant-numeric: tabular-nums; }
+        .stats-grid > div:nth-child(2) strong { color: var(--green); }
+        .priority-stats { display: grid; grid-template-columns: repeat(5,minmax(0,1fr)); gap: 10px; margin-top: 14px; }
+        .priority-stats span { display: block; border: 1px solid var(--border); background: #f8fafc; padding: 14px; border-radius: 8px; color: var(--muted); }
+        .priority-stats strong { display: block; font-size: 25px; color: var(--text); margin-top: 4px; }
+        .two-columns { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 16px; align-items: start; }
+        .two-columns > .panel { height: 100%; margin-bottom: 0; }
+        .stack { display: grid; gap: 12px; }
+        .record-list { margin: 12px 0 0; padding: 0; list-style: none; }
+        .record-list > li { display: flex; justify-content: space-between; gap: 10px; align-items: center; padding: 10px 0; border-bottom: 1px solid #e8edf4; overflow-wrap: anywhere; }
+        .record-list > li:last-child { border-bottom: none; }
+        .record-list button { flex-shrink: 0; font-size: 12px; }
+        .record-list:empty::after { content: 'Пока нет записей'; color: var(--muted); font-size: 13px; }
+        .graph-wrap { overflow: auto; max-height: 600px; border: 1px solid var(--border); border-radius: 8px; margin: 14px 0; background: #f8fafc; }
+        #dependencyGraph { display: block; color: #6b7890; }
+        #dependencyGraph .graph-node rect { rx: 7px; stroke: #b6c4d9; }
+        #dependencyGraph .graph-node text { fill: var(--text); }
+        #dependencyGraph .graph-done rect { fill: #edf8f2; stroke: #a5cdb9; }
+        #dependencyGraph .graph-ready rect { fill: #edf3ff; stroke: #a7bee9; }
+        #dependencyGraph .graph-blocked rect { fill: #fff4f3; stroke: #e5bcb9; }
+        .legend { display: flex; flex-wrap: wrap; gap: 12px; font-size: 12px; color: var(--muted); margin-top: 10px; }
+        .legend span { display: inline-flex; gap: 6px; align-items: center; }
+        .dot { width: 9px; height: 9px; border-radius: 50%; display: inline-block; background: #78b998; }
+        .dot.ready { background: #88a6df; } .dot.blocked { background: #db9994; }
+        .recommend-list { padding-left: 22px; margin: 10px 0 0; overflow-wrap: anywhere; }
+        .recommend-list li { padding: 5px 0; }
+        .recommend-list li::marker { color: var(--muted); }
+        #recommendationTree ul { padding-left: 22px; border-left: 1px solid var(--border); margin-left: 3px; }
+        #recommendationTree ul:empty { display: none; }
+        .upload-box { padding: 20px; border: 1px dashed #b6c4d9; border-radius: 9px; background: #f8fafc; }
+        pre { white-space: pre-wrap; overflow-wrap: anywhere; padding: 14px; border-radius: 8px; background: #f4f6fa; color: #31415b; font: 12px/1.6 ui-monospace, Consolas, monospace; margin: 10px 0 0; }
+        .section-gap { margin-top: 16px; }
+        @media (max-width: 1100px) { .layout { grid-template-columns: 190px minmax(0,1fr); } .sidebar { padding: 20px 10px; } .task-actions { min-width: 155px; } }
+        @media (max-width: 800px) { .layout { display: block; } .sidebar { position: static; height: auto; padding: 14px 16px; border-right: none; border-bottom: 1px solid var(--border); } .brand { padding: 0 0 12px; } .nav-caption, .sidebar-footer { display: none; } .nav { display: flex; flex-wrap: wrap; } .nav a { padding: 8px 10px; } main { padding-top: 22px; } .two-columns { grid-template-columns: 1fr; } }
+        @media (max-width: 540px) { .page-heading { align-items: flex-start; flex-direction: column; gap: 8px; } .panel, .form-container { padding: 14px; } .table-panel { padding: 0; } .form-grid, .quick-filters { grid-template-columns: 1fr; } .stats-grid { gap: 6px; } .stats-grid > div { padding: 10px; font-size: 12px; } .stats-grid strong { font-size: 26px; } .priority-stats { grid-template-columns: repeat(2,minmax(0,1fr)); } .actions #foundCount { margin-left: 0; width: 100%; } }
+        .auth-shell:has(#authPanel:not([hidden])) { min-height: 100vh; display: grid; place-items: center; padding: 20px; }
+        #authPanel { width: min(100%, 440px); margin: 0; padding: 28px; }
+        #authPanel .brand { padding: 0 0 20px; }
+        .workspace-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 20px; padding: 14px 18px; }
+        .workspace-bar .actions { margin: 0; }
+        .workspace-bar button:disabled { background: var(--primary-light); color: var(--primary); border-color: #a7bee9; opacity: 1; }
+        .account-actions { margin-left: auto; display: flex; flex-wrap: wrap; align-items: center; gap: 10px; overflow-wrap: anywhere; min-width: 0; }
+        #inviteCode { overflow-wrap: anywhere; }
+        .task-actions label { margin-top: 6px; }
+        @media (max-width: 540px) { .account-actions { margin-left: 0; } #authPanel { padding: 20px; } }
+    </style>
 </head>
 <body>
-
-    <h1>Мой Менеджер Задач</h1>
-
-    <div class="form-container">
-        <h3 id="formHeading">Добавить задачу</h3>
-
-        <input type="text" id="name"
-               placeholder="Название задачи" required>
-
-        <input type="number" id="priority"
-               placeholder="Приоритет (1-5)"
-               min="1" max="5" required>
-
-        <input type="date" id="deadline">
-
-        <button id="saveButton" onclick="saveTask()">Добавить</button>
-        <button id="cancelButton" onclick="resetForm()" hidden>Отмена</button>
-    </div>
-
-    <section class="panel" aria-labelledby="statsHeading">
-        <h3 id="statsHeading">Статистика всех задач</h3>
-        <div class="stats-grid">
-            <div>Всего <strong id="statTotal">—</strong></div>
-            <div>Выполнено <strong id="statDone">—</strong></div>
-            <div>Не выполнено <strong id="statUndone">—</strong></div>
+<div class="auth-shell">
+    <section id="authPanel" class="panel" aria-labelledby="authHeading">
+        <div class="brand"><span class="brand-mark"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12 4 4L19 6"/></svg></span> Task Manager</div>
+        <h1 id="authHeading">Вход в аккаунт</h1>
+        <form id="authForm" class="stack section-gap" onsubmit="event.preventDefault(); authenticate('login');">
+            <label>Логин<input id="authUsername" required minlength="3" maxlength="32" autocomplete="username" placeholder="Ваш логин"></label>
+            <label>Пароль<input id="authPassword" type="password" required minlength="12" maxlength="128" autocomplete="current-password" placeholder="Ваш пароль"></label>
+            <div class="actions"><button class="btn-primary" type="submit">Войти</button><button type="button" onclick="authenticate('register')">Зарегистрироваться</button></div>
+        </form>
+        <p class="hint section-gap">Логин: латинские буквы, цифры, _ и -. Пароль от 12 до 128 байтов UTF-8.</p>
+        <p class="hint">Локальная версия: аккаунты и данные сохраняются до остановки сервера.</p>
+        <p id="authMessage" class="state-blocked" role="status"></p>
+    </section>
+</div>
+<div class="layout" id="appContent" hidden>
+    <aside class="sidebar">
+        <div class="brand"><span class="brand-mark"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12 4 4L19 6"/></svg></span> Task Manager</div>
+        <div class="nav-caption">Рабочее пространство</div>
+        <nav class="nav" aria-label="Разделы приложения"><a href="#tasks" data-nav="tasks" aria-current="page"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="m7 9 2 2 4-4M7 15h10"/></svg><span>Задачи</span></a>
+<a href="#stats" data-nav="stats" ><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 19V5M4 19h16M8 15v-4m5 4V7m5 8v-6"/></svg><span>Статистика</span></a>
+<a href="#tags" data-nav="tags" ><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 4h8l10 10-7 7L4 11z"/><circle cx="7.5" cy="7.5" r="1"/></svg><span>Теги</span></a>
+<a href="#graph" data-nav="graph" ><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="8" width="6" height="6" rx="1"/><rect x="16" y="2" width="6" height="6" rx="1"/><rect x="16" y="16" width="6" height="6" rx="1"/><path d="M8 11h4m0 0V5h4m-4 6v8h4"/></svg><span>Зависимости</span></a>
+<a href="#recommendations" data-nav="recommendations" ><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3h10v18H7zM10 8h4m-4 4h4m-4 4h4"/></svg><span>Рекомендации</span></a>
+<a href="#import" data-nav="import" ><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 16V4m-5 5 5-5 5 5M4 15v5h16v-5"/></svg><span>Импорт и экспорт</span></a>
+<a href="#team" data-nav="team"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="7" r="3"/><path d="M3 20v-3a6 6 0 0 1 12 0v3M16 4a3 3 0 0 1 0 6m2 3a5 5 0 0 1 3 4v3"/></svg><span>Команда</span></a></nav>
+        <div class="sidebar-footer">Менеджер задач<br>Локальная версия проекта</div>
+    </aside>
+    <main>
+        <div class="workspace-bar panel">
+            <div><p class="hint">Рабочее пространство</p><strong id="workspaceLabel">Личные задачи</strong></div>
+            <div class="actions"><button type="button" id="personalWorkspace" onclick="switchWorkspace(null)">Личные задачи</button><button type="button" id="teamWorkspace" onclick="switchWorkspace(teamInfo?.id)" hidden>Командные задачи</button></div>
+            <div class="account-actions"><span id="currentUser"></span><button type="button" onclick="logout()">Выйти</button></div>
         </div>
-        <p>Распределение по приоритетам (1 — высший)</p>
-        <div class="priority-stats">
-            <span>1: <strong id="statP1">—</strong></span>
-            <span>2: <strong id="statP2">—</strong></span>
-            <span>3: <strong id="statP3">—</strong></span>
-            <span>4: <strong id="statP4">—</strong></span>
-            <span>5: <strong id="statP5">—</strong></span>
-        </div>
-    </section>
-
-    <section class="panel">
-        <h3>Импорт задач</h3>
-        <input type="file" id="importFile" accept=".csv,.json">
-        <button id="importButton" type="button" onclick="importTasks()">Загрузить</button>
-        <p>CSV: name,priority,status,deadline; дополнительно id,tags,dependsOn (списки через ;). JSON: массив объектов, tags и dependsOn — массивы.</p>
-        <p>Файл UTF-8. Название и приоритет обязательны; ID назначаются сервером.</p>
-    </section>
-
-    <section class="panel">
-        <h3>Теги задач</h3>
-        <label>Название <input type="text" id="tagName" maxlength="200"></label>
-        <button type="button" onclick="createTag()">Создать тег</button>
-        <ul id="tagList"></ul>
-        <label>ID задачи <input type="number" id="tagTaskId" min="1"></label>
-        <label>Тег <select id="assignTag"></select></label>
-        <button type="button" onclick="changeTaskTag('POST')">Присвоить тег</button>
-        <button type="button" onclick="changeTaskTag('DELETE')">Снять тег</button>
-    </section>
-
-    <form class="panel" id="filterForm" onsubmit="event.preventDefault(); loadTasks();">
-        <h3>Поиск и фильтрация</h3>
-        <div class="filter-grid">
-            <label>Название <input type="search" id="filterQuery" placeholder="Поиск по названию"></label>
-            <label>Способ поиска
-                <select id="searchMode"><option value="linear">Линейный (подстрока)</option><option value="binary">Бинарный (подстрока)</option></select>
-            </label>
-            <label>Статус
+        <!-- Задачи -->
+        <section data-page="tasks" aria-labelledby="pageTasks">
+            <header class="page-heading"><div><h1 id="pageTasks">Задачи</h1><p>Создавайте задачи, управляйте сроками и приоритетами.</p></div><button type="button" class="btn-secondary" onclick="loadTasks()">Обновить</button></header>
+            <div class="form-container">
+                <h3 id="formHeading">Добавить задачу</h3>
+                <div class="form-grid">
+                    <label>Название задачи<input type="text" id="name" placeholder="Что нужно сделать?" required></label>
+                    <label>Приоритет (1–5)<input type="number" id="priority" placeholder="1 — высокий" min="1" max="5" required></label>
+                    <label>Дедлайн<input type="date" id="deadline"></label>
+                </div>
+                <div class="actions"><button class="btn-primary" id="saveButton" type="button" onclick="saveTask()">Добавить</button><button id="cancelButton" type="button" onclick="resetForm()" hidden>Отмена</button></div>
+            </div>
+            <form class="panel" id="filterForm" onsubmit="event.preventDefault(); loadTasks();">
+                <h3>Поиск и фильтрация</h3>
+                <div class="filter-grid quick-filters"><label>Название <input id="filterQuery" placeholder="Поиск по названию" type="search"/></label><label>Статус
                 <select id="filterStatus">
-                    <option value="">Все</option>
-                    <option value="true">Выполненные</option>
-                    <option value="false">Не выполненные</option>
-                </select>
-            </label>
-            <label>Приоритет
+<option value="">Все</option>
+<option value="true">Выполненные</option>
+<option value="false">Не выполненные</option>
+</select>
+</label><label>Приоритет
                 <select id="filterPriority">
-                    <option value="">Все</option>
-                    <option value="1">1</option><option value="2">2</option>
-                    <option value="3">3</option><option value="4">4</option>
-                    <option value="5">5</option>
-                </select>
-            </label>
-            <label>Теги (все выбранные, Ctrl для выбора) <select id="filterTag" multiple></select></label>
-            <label>Срок с <input type="date" id="filterFrom"></label>
-            <label>Срок по <input type="date" id="filterTo"></label>
-            <label class="check-label"><input type="checkbox" id="filterNoDeadline" onchange="updateDateFilters()"> Без дедлайна</label>
-        </div>
-        <div class="filter-grid">
-            <label>Сортировка <select id="sortField"><option value="">Нет</option><option value="name">Название</option><option value="priority">Приоритет</option><option value="deadline">Дедлайн</option></select></label>
-            <label>Алгоритм <select id="sortAlgorithm"><option value="quick">QuickSort</option><option value="insertion">InsertionSort</option><option value="merge">MergeSort</option></select></label>
-            <label>Порядок <select id="sortDirection"><option value="asc">По возрастанию</option><option value="desc">По убыванию</option></select></label>
-            <label>Топ-N (невыполненные) <input type="number" id="topCount" min="1" max="2147483647" placeholder="Все задачи"></label>
-            <label>Метод топ-N <select id="topMethod"><option value="sort">Полная сортировка</option><option value="bst">BST</option></select></label>
-        </div>
-        <button type="submit">Найти</button>
-        <button type="button" onclick="resetFilters()">Сбросить</button>
-        <span id="foundCount" role="status"></span>
-    </form>
-
-    <table>
-        <thead>
-            <tr>
-                <th>ID</th>
-                <th>Название</th>
-                <th>Приоритет</th>
-                <th>Срок</th>
-                <th>Статус</th>
-                <th>Теги</th>
-                <th>Действия</th>
-            </tr>
-        </thead>
-        <tbody id="taskTableBody"></tbody>
-    </table>
-
-    <section class="panel">
-        <h3>Зависимости и рекомендации</h3>
-        <p>Задача A зависит от B: сначала рекомендуется выполнить B.</p>
-        <label>ID задачи <input type="number" id="depTask" min="1"></label>
-        <label>ID предшественника <input type="number" id="depBefore" min="1"></label>
-        <button type="button" onclick="changeDependency('POST')">Добавить зависимость</button>
-        <button type="button" onclick="loadTasks()">Обновить</button>
-        <ul id="dependencyList"></ul>
-        <h4>Граф зависимостей</h4>
-        <p>Стрелка направлена от предшественника к зависимой задаче. Вершины показывают ID, название и состояние.</p>
-        <div style="overflow:auto; max-height:600px">
-            <svg id="dependencyGraph" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Граф зависимостей"></svg>
-        </div>
-        <p id="graphMessage" role="status"></p>
-        <h4>Можно выполнить сейчас</h4>
-        <ul id="readyList"></ul>
-        <h4>Заблокированные задачи</h4>
-        <ul id="blockedList"></ul>
-        <h4>Рекомендуемый порядок невыполненных задач</h4>
-        <ol id="recommendationList"></ol>
-        <h4>Дерево рекомендаций</h4>
-        <p>Корни — доступные задачи. Для каждой заблокированной задачи в дереве показан последний невыполненный предшественник в рекомендованном порядке; остальные предшественники перечислены рядом.</p>
-        <ul id="recommendationTree"></ul>
-    </section>
-    <script>
+<option value="">Все</option>
+<option value="1">1</option><option value="2">2</option>
+<option value="3">3</option><option value="4">4</option>
+<option value="5">5</option>
+</select>
+</label></div>
+                <details>
+                    <summary>Дополнительные фильтры и алгоритмы</summary>
+                    <div class="filter-grid"><label>Способ поиска
+                <select id="searchMode"><option value="linear">Линейный (подстрока)</option><option value="binary">Бинарный (подстрока)</option></select>
+</label><div id="assigneeFilterLabel" hidden><label>Исполнитель<select id="filterAssignee"><option value="">Все</option><option value="none">Без исполнителя</option></select></label></div><label>Теги (все выбранные, Ctrl для выбора) <select id="filterTag" multiple=""></select></label><label>Срок с <input id="filterFrom" type="date"/></label><label>Срок по <input id="filterTo" type="date"/></label><label class="check-label"><input id="filterNoDeadline" onchange="updateDateFilters()" type="checkbox"/> Без дедлайна</label></div>
+                    <div class="filter-grid"><label>Сортировка <select id="sortField"><option value="">Нет</option><option value="name">Название</option><option value="priority">Приоритет</option><option value="deadline">Дедлайн</option></select></label><label>Алгоритм <select id="sortAlgorithm"><option value="quick">QuickSort</option><option value="insertion">InsertionSort</option><option value="merge">MergeSort</option></select></label><label>Порядок <select id="sortDirection"><option value="asc">По возрастанию</option><option value="desc">По убыванию</option></select></label><label>Топ-N (невыполненные) <input id="topCount" max="2147483647" min="1" placeholder="Все задачи" type="number"/></label><label>Метод топ-N <select id="topMethod"><option value="sort">Полная сортировка</option><option value="bst">BST</option></select></label></div>
+                </details>
+                <div class="actions"><button class="btn-primary" type="submit">Найти</button><button type="button" onclick="resetFilters()">Сбросить</button><span id="foundCount" role="status"></span></div>
+            </form>
+            <section class="panel table-panel" aria-labelledby="taskListHeading">
+                <div class="table-heading"><h3 id="taskListHeading">Список задач</h3><span class="hint">1 — высший приоритет</span></div>
+                <div class="table-wrap" tabindex="0" role="region" aria-label="Таблица задач"><table>
+<thead>
+<tr>
+<th>ID</th>
+<th>Название</th>
+<th>Приоритет</th>
+<th>Срок</th>
+<th>Статус</th>
+<th>Теги</th>
+<th>Действия</th>
+</tr>
+</thead>
+<tbody id="taskTableBody"></tbody>
+</table></div>
+            </section>
+        </section>
+        <!-- Статистика -->
+        <section data-page="stats" aria-labelledby="pageStats" hidden>
+            <header class="page-heading"><div><h1 id="pageStats">Статистика</h1><p>Показатели по всем задачам, независимо от фильтров.</p></div><button type="button" onclick="loadTasks()">Обновить</button></header>
+            <div class="stats-grid">
+<div>Всего <strong id="statTotal">—</strong></div>
+<div>Выполнено <strong id="statDone">—</strong></div>
+<div>Не выполнено <strong id="statUndone">—</strong></div>
+</div>
+            <section class="panel"><h3>Распределение по приоритетам</h3><p class="hint">Приоритет 1 — высший, 5 — низший.</p><div class="priority-stats"><span>Приоритет 1<strong id="statP1">—</strong></span><span>Приоритет 2<strong id="statP2">—</strong></span><span>Приоритет 3<strong id="statP3">—</strong></span><span>Приоритет 4<strong id="statP4">—</strong></span><span>Приоритет 5<strong id="statP5">—</strong></span></div></section>
+        </section>
+        <!-- Теги -->
+        <section data-page="tags" aria-labelledby="pageTags" hidden>
+            <header class="page-heading"><div><h1 id="pageTags">Теги</h1><p>Группируйте задачи и используйте теги в фильтрах.</p></div></header>
+            <div class="two-columns">
+                <section class="panel"><h3>Создать тег</h3><label>Название<input type="text" id="tagName" maxlength="200" placeholder="Например, Учёба"></label><div class="actions"><button class="btn-primary" type="button" onclick="createTag()">Создать тег</button></div><ul id="tagList" class="record-list"></ul></section>
+                <section class="panel"><h3>Теги задачи</h3><div class="stack"><label>ID задачи<input type="number" id="tagTaskId" min="1" placeholder="ID из списка задач"></label><label>Тег<select id="assignTag"></select></label></div><div class="actions"><button class="btn-primary" type="button" onclick="changeTaskTag('POST')">Присвоить тег</button><button type="button" onclick="changeTaskTag('DELETE')">Снять тег</button></div></section>
+            </div>
+        </section>
+        <!-- Граф -->
+        <section data-page="graph" aria-labelledby="pageGraph" hidden>
+            <header class="page-heading"><div><h1 id="pageGraph">Зависимости</h1><p>Связывайте задачи и проверяйте порядок их выполнения.</p></div><button type="button" onclick="loadTasks()">Обновить</button></header>
+            <section class="panel"><h3>Добавить зависимость</h3><p class="hint">Задача A зависит от B: сначала необходимо выполнить B.</p><div class="filter-grid section-gap"><label>ID задачи<input type="number" id="depTask" min="1" placeholder="Зависимая задача"></label><label>ID предшественника<input type="number" id="depBefore" min="1" placeholder="Выполнить раньше"></label></div><div class="actions"><button class="btn-primary" type="button" onclick="changeDependency('POST')">Добавить зависимость</button></div><ul id="dependencyList" class="record-list"></ul></section>
+            <section class="panel"><h3>Граф зависимостей</h3><p class="hint">Стрелка направлена от предшественника к зависимой задаче.</p><div class="legend"><span><i class="dot"></i>Выполнена</span><span><i class="dot ready"></i>Доступна</span><span><i class="dot blocked"></i>Заблокирована</span></div><div class="graph-wrap" tabindex="0" role="region" aria-label="Область графа"><svg id="dependencyGraph" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Граф зависимостей"></svg></div><p class="hint" id="graphMessage" role="status"></p></section>
+        </section>
+        <!-- Рекомендации -->
+        <section data-page="recommendations" aria-labelledby="pageRecommendations" hidden>
+            <header class="page-heading"><div><h1 id="pageRecommendations">Рекомендации</h1><p>Порядок выполнения с учётом зависимостей и приоритетов.</p></div><button type="button" onclick="loadTasks()">Обновить</button></header>
+            <div class="two-columns"><section class="panel"><h3 class="state-done">Можно выполнить сейчас</h3><ul id="readyList" class="recommend-list"></ul></section><section class="panel"><h3 class="state-blocked">Заблокированные задачи</h3><ul id="blockedList" class="recommend-list"></ul></section></div>
+            <section class="panel section-gap"><h3>Рекомендуемый порядок невыполненных задач</h3><ol id="recommendationList" class="recommend-list"></ol></section>
+            <section class="panel"><h3>Дерево рекомендаций</h3><p class="hint">Корни — доступные задачи. Для каждой заблокированной задачи в дереве показан последний невыполненный предшественник в рекомендованном порядке; остальные предшественники перечислены рядом.</p><ul id="recommendationTree" class="recommend-list"></ul></section>
+        </section>
+        <!-- Импорт -->
+        <section data-page="import" aria-labelledby="pageImport" hidden>
+            <header class="page-heading"><div><h1 id="pageImport">Импорт и экспорт</h1><p>Загружайте и сохраняйте задачи выбранного пространства.</p></div></header>
+            <section class="panel"><h3>Загрузить файл</h3><div class="upload-box"><label>Файл CSV или JSON<input type="file" id="importFile" accept=".csv,.json"></label><div class="actions"><button class="btn-primary" id="importButton" type="button" onclick="importTasks()">Загрузить</button></div></div><p class="hint section-gap">Кодировка UTF-8. Название и приоритет обязательны; ID назначаются сервером. При ошибке весь импорт отменяется.</p></section>
+            <section class="panel"><h3>Экспорт задач</h3><p class="hint">Все задачи текущего пространства, их теги и зависимости. При обратном импорте исполнители не восстанавливаются.</p><div class="actions"><button type="button" onclick="exportTasks('csv')">Экспорт CSV</button><button type="button" onclick="exportTasks('json')">Экспорт JSON</button></div></section>
+            <div class="two-columns"><section class="panel"><h3>Пример CSV</h3><p class="hint">Списки тегов и зависимостей разделяются символом ;</p><pre>id,name,priority,status,deadline,tags,dependsOn
+10,Сервер,1,false,,Проект,
+20,Тесты,2,false,,Проект,10</pre></section><section class="panel"><h3>Пример JSON</h3><p class="hint">tags и dependsOn — массивы.</p><pre>[
+  {"id": 10, "name": "Сервер", "priority": 1,
+   "tags": ["Проект"]},
+  {"name": "Тесты", "priority": 2,
+   "dependsOn": [10]}
+]</pre></section></div>
+        </section>
+        <section data-page="team" aria-labelledby="pageTeam" hidden>
+            <header class="page-heading"><div><h1 id="pageTeam">Команда</h1><p>Создайте команду или вступите по коду. Участники равноправны.</p></div><button type="button" onclick="loadTasks()">Обновить</button></header>
+            <div id="noTeam" class="two-columns">
+                <section class="panel"><h3>Создать команду</h3><label>Название команды<input id="teamName" maxlength="200" placeholder="Название проекта"></label><div class="actions"><button class="btn-primary" type="button" onclick="teamAction('create')">Создать команду</button></div></section>
+                <section class="panel"><h3>Вступить в команду</h3><label>Код вступления<input id="teamCode" maxlength="24" placeholder="24 символа"></label><div class="actions"><button class="btn-primary" type="button" onclick="teamAction('join')">Вступить</button></div></section>
+            </div>
+            <div id="hasTeam" hidden>
+                <section class="panel"><h3 id="teamTitle"></h3><p class="hint">Код вступления (передавайте только будущим участникам)</p><p><code id="inviteCode"></code></p><div class="actions"><button type="button" class="btn-del" onclick="teamAction('leave')">Выйти из команды</button></div></section>
+                <section class="panel"><h3>Участники</h3><ul id="memberList" class="record-list"></ul></section>
+            </div>
+        </section>
+    </main>
+</div>
+<script>
+        let authenticated = false;
+        let activeUserId = null;
+        let authBusy = false;
+        let teamInfo = null, workspaceTeamId = null, teamBusy = false;
+        // Переход заново загружает формы: ID разных пространств не смешиваются.
+        function switchWorkspace(id) {
+            location.href = (id ? '/?team=' + encodeURIComponent(id) : '/') + location.hash;
+        }
+        function renderTeam(info) {
+            teamInfo = info.team;
+            const el = id => document.getElementById(id);
+            el('noTeam').hidden = !!teamInfo;
+            el('hasTeam').hidden = !teamInfo;
+            el('teamWorkspace').hidden = !teamInfo;
+            el('teamWorkspace').disabled = !!workspaceTeamId;
+            el('personalWorkspace').disabled = !workspaceTeamId;
+            el('workspaceLabel').textContent = workspaceTeamId ? 'Командные задачи — ' + (teamInfo?.name || '') : 'Личные задачи';
+            el('assigneeFilterLabel').hidden = !workspaceTeamId;
+            el('memberList').textContent = '';
+            if (teamInfo) {
+                el('teamTitle').textContent = teamInfo.name;
+                el('inviteCode').textContent = teamInfo.code;
+                for (const member of teamInfo.members) {
+                    const li = document.createElement('li');
+                    li.textContent = member.username + ' (#' + member.id + ')' + (member.id === activeUserId ? ' — вы' : '');
+                    el('memberList').appendChild(li);
+                }
+            }
+            const select = el('filterAssignee'), old = select.value;
+            select.replaceChildren(new Option('Все', ''), new Option('Без исполнителя', 'none'));
+            if (workspaceTeamId && teamInfo) for (const member of teamInfo.members) select.add(new Option(member.username, String(member.id)));
+            if (Array.from(select.options).some(option => option.value === old)) select.value = old;
+        }
+        async function teamAction(action) {
+            if (teamBusy) return;
+            let path = '/api/team', params;
+            if (action === 'create') params = {name:document.getElementById('teamName').value};
+            else if (action === 'join') {path += '/join';params = {code:document.getElementById('teamCode').value.trim()};}
+            else {
+                if (!teamInfo) return;
+                if (!confirm('Выйти из команды? Ваши назначения будут сняты. Если вы последний участник, команда и её задачи будут удалены.')) return;
+                path += '/leave';params = {teamId:String(teamInfo.id)};
+            }
+            teamBusy = true;
+            try {
+                const response = await apiFetch(path,{method:'POST',body:new URLSearchParams(params)});
+                if (!response.ok) {await showError(response);return;}
+                const result = await response.json();
+                switchWorkspace(result.team?.id || null);
+            } catch {alert('Не удалось изменить команду');}
+            finally {teamBusy = false;}
+        }
+        async function assignTask(taskId,userId) {
+            if (!workspaceTeamId) return;
+            try {
+                const response = await apiFetch('/api/team/assign',{method:'POST',body:new URLSearchParams({taskId,userId})});
+                if (!response.ok) await showError(response);
+                await loadTasks();
+            } catch {alert('Не удалось назначить исполнителя');await loadTasks();}
+        }
+        async function exportTasks(format) {
+            try {
+                const response = await apiFetch('/api/tasks/export?format=' + format);
+                if (!response.ok) {await showError(response);return;}
+                const url = URL.createObjectURL(await response.blob());
+                const a = document.createElement('a');a.href=url;a.download='tasks.'+format;
+                document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);
+            } catch {alert('Не удалось экспортировать задачи');}
+        }
+        function showLogin() {
+            authenticated = false;
+            activeUserId = null;
+            teamInfo = null;
+            workspaceTeamId = null;
+            ++loadVersion;
+            document.getElementById('appContent').hidden = true;
+            document.getElementById('authPanel').hidden = false;
+            document.title = 'Вход — Task Manager';
+            document.getElementById('authPassword').value = '';
+        }
+        async function initializeAuth() {
+            try {
+                const response = await fetch('/api/auth/me', {cache:'no-store'});
+                if (!response.ok) { showLogin(); return; }
+                const user = await response.json();
+                document.getElementById('currentUser').textContent = user.username;
+                activeUserId = user.id;
+                authenticated = true;
+                const teamResponse = await apiFetch('/api/team');
+                if (!teamResponse.ok) {showLogin(); document.getElementById('authMessage').textContent = 'Не удалось получить данные команды'; return;}
+                const info = await teamResponse.json();
+                const requested = new URLSearchParams(location.search).get('team');
+                if (requested !== null) {
+                    if (!info.team || requested !== String(info.team.id)) {switchWorkspace(null);return;}
+                    workspaceTeamId = info.team.id;
+                }
+                renderTeam(info);
+                document.getElementById('authPanel').hidden = true;
+                document.getElementById('appContent').hidden = false;
+                showPage();
+                await loadTasks();
+            } catch { showLogin(); document.getElementById('authMessage').textContent = 'Сервер недоступен'; }
+        }
+        async function authenticate(action) {
+            if (authBusy || !document.getElementById('authForm').reportValidity()) return;
+            authBusy = true;
+            const message = document.getElementById('authMessage');
+            message.textContent = '';
+            try {
+                const response = await fetch('/api/auth/' + action, {
+                    method:'POST', body:new URLSearchParams({username:document.getElementById('authUsername').value,password:document.getElementById('authPassword').value})
+                });
+                document.getElementById('authPassword').value = '';
+                if (!response.ok) {
+                    const data = await response.json();
+                    const errors = {'Invalid credentials format':'Проверьте логин и пароль','Invalid username or password':'Неверный логин или пароль','Username exists':'Этот логин занят','Too many attempts':'Слишком много попыток. Повторите через 30 секунд.'};
+                    message.textContent = errors[data.error] || 'Ошибка: ' + response.status;
+                    return;
+                }
+                // Полная перезагрузка убирает данные и незавершённые операции прошлого аккаунта.
+                location.reload();
+            } catch { message.textContent = 'Сервер недоступен'; }
+            finally { authBusy = false; }
+        }
+        async function logout() {
+            try {
+                const response = await fetch('/api/auth/logout', {method:'POST'});
+                if (response.ok) location.reload(); else await showError(response);
+            } catch { alert('Не удалось выйти'); }
+        }
+        function apiFetch(url, options = {}) {
+            if (!authenticated) return Promise.resolve(new Response('', {status:401}));
+            const headers = new Headers(options.headers || {});
+            headers.set('X-Workspace-User', String(activeUserId));
+            if (workspaceTeamId !== null) headers.set('X-Workspace-Team', String(workspaceTeamId));
+            return fetch(url, {...options, headers, cache:'no-store'});
+        }
         // Отображение ошибок сервера
         async function showError(response) {
+            if (response.status === 401) { showLogin(); return; }
             const messages = {
                 'Invalid parameters': 'Некорректные или повторяющиеся параметры запроса',
+                'Invalid team name': 'Некорректное название команды',
+                'Invalid team code': 'Код должен содержать 24 шестнадцатеричных символа',
+                'Team not found': 'Команда не найдена',
+                'Already in a team': 'Вы уже состоите в команде',
+                'Team changed': 'Состав команды изменился',
+                'Team access denied': 'Нет доступа к командным задачам',
+                'Not a team member': 'Исполнитель не входит в вашу команду',
+                'Invalid assignee filter': 'Некорректный фильтр исполнителя',
                 'Unsupported media type': 'Неподдерживаемый формат запроса',
                 'Bad request': 'Некорректный HTTP-запрос',
                 'Request body too large': 'Слишком большой запрос',
@@ -179,6 +469,8 @@
             try {
                 const data = await response.json();
 
+                if (data.error === 'Account changed' || data.error === 'Team changed') { location.reload(); return; }
+                if (data.error === 'Team access denied') { switchWorkspace(null); return; }
                 const message = messages[data.error] || 'Ошибка сервера: ' + response.status;
                 alert(message + (data.record ? ' Запись №' + data.record : ''));
             }
@@ -210,6 +502,7 @@
                 const value = document.getElementById(fields[key]).value.trim();
                 if (value) params.set(key, value);
             }
+            if (workspaceTeamId && document.getElementById('filterAssignee').value) params.set('assignee', document.getElementById('filterAssignee').value);
             const tags = Array.from(document.getElementById('filterTag').selectedOptions, option => option.value).filter(Boolean);
             if (tags.length) params.set('tagId', tags.join(','));
             if (document.getElementById('filterNoDeadline').checked) {
@@ -237,25 +530,28 @@
 
         // Обновляем таблицу и общую статистику после каждой операции.
         async function loadTasks() {
+            if (!authenticated) return;
             const version = ++loadVersion;
             try {
                 const query = getFilterQuery();
                 const url = '/api/tasks' + (query ? '?' + query : '');
-                const [response, statsResponse, tagsResponse, linksResponse, graphResponse] = await Promise.all([
-                    fetch(url), fetch('/api/tasks/stats'), fetch('/api/tags'), fetch('/api/task-tags'), fetch('/api/graph')
+                const [response, statsResponse, tagsResponse, linksResponse, graphResponse, teamResponse] = await Promise.all([
+                    apiFetch(url), apiFetch('/api/tasks/stats'), apiFetch('/api/tags'), apiFetch('/api/task-tags'), apiFetch('/api/graph'), apiFetch('/api/team')
                 ]);
                 if (version !== loadVersion) return;
 
-                const failed = [response, statsResponse, tagsResponse, linksResponse, graphResponse].find(r => !r.ok);
+                const failed = [response, statsResponse, tagsResponse, linksResponse, graphResponse, teamResponse].find(r => !r.ok);
                 if (failed) {
                     await showError(failed);
                     return;
                 }
 
-                const [tasks, stats, tags, links, graph] = await Promise.all([
-                    response.json(), statsResponse.json(), tagsResponse.json(), linksResponse.json(), graphResponse.json()
+                const [tasks, stats, tags, links, graph, info] = await Promise.all([
+                    response.json(), statsResponse.json(), tagsResponse.json(), linksResponse.json(), graphResponse.json(), teamResponse.json()
                 ]);
                 if (version !== loadVersion) return;
+                if (workspaceTeamId && info.team?.id !== workspaceTeamId) {switchWorkspace(null);return;}
+                renderTeam(info);
                 renderStats(stats);
                 renderTags(tags);
                 const names = new Map(tags.map(tag => [tag.id, tag.name]));
@@ -294,9 +590,12 @@
                         (tagsByTask.get(task.id) || []).join(', ') || '—'
                     ];
 
-                    for (const value of values) {
+                    for (const [index, value] of values.entries()) {
                         const cell = document.createElement('td');
                         cell.textContent = value;
+                        if (index === 2) cell.className = 'priority-cell p' + task.priority;
+                        if (index === 3 && overdue) cell.className = 'overdue';
+                        if (index === 4) cell.className = task.status ? 'state-done' : blocked ? 'state-blocked' : 'state-open';
                         tr.appendChild(cell);
                     }
 
@@ -306,10 +605,13 @@
                     btn.onclick = () => deleteTask(task.id);
 
                     const cellAction = document.createElement('td');
+                    cellAction.className = 'task-actions';
                     const edit = document.createElement('button');
                     edit.textContent = 'Редактировать';
+                    edit.className = 'btn-secondary';
                     edit.onclick = () => editTask(task);
                     const toggle = document.createElement('button');
+                    toggle.className = 'btn-toggle';
                     toggle.textContent = task.status ? 'Вернуть' : blocked ? 'Заблокирована' : 'Выполнить';
                     toggle.disabled = task.status ? completedDependents.has(task.id) : blocked || !node;
                     if (toggle.disabled) toggle.title = task.status ? 'Есть выполненные зависимые задачи' : 'Сначала выполните предшественников';
@@ -317,6 +619,15 @@
                     cellAction.appendChild(edit);
                     cellAction.appendChild(toggle);
                     cellAction.appendChild(btn);
+                    if (workspaceTeamId) {
+                        const label = document.createElement('label');label.textContent = ' Исполнитель ';
+                        const select = document.createElement('select');select.setAttribute('aria-label','Исполнитель задачи #' + task.id);
+                        select.add(new Option('Без исполнителя','0'));
+                        for (const member of teamInfo.members) select.add(new Option(member.username,String(member.id)));
+                        select.value=String(task.ownerId ?? 0);
+                        select.onchange=()=>{select.disabled=true;assignTask(task.id,select.value);};
+                        label.appendChild(select);cellAction.appendChild(label);
+                    }
                     tr.appendChild(cellAction);
 
                     tbody.appendChild(tr);
@@ -350,6 +661,9 @@
             document.getElementById('formHeading').textContent = 'Редактировать задачу #' + task.id;
             document.getElementById('saveButton').textContent = 'Сохранить';
             document.getElementById('cancelButton').hidden = false;
+            location.hash = 'tasks';
+            document.getElementById('name').focus();
+            document.getElementById('formHeading').scrollIntoView({block:'nearest'});
         }
 
         // Одна форма для создания и редактирования.
@@ -369,7 +683,7 @@
             const button = document.getElementById('saveButton');
             button.disabled = true;
             try {
-                const response = await fetch(url, {
+                const response = await apiFetch(url, {
                     method: id === null ? 'POST' : 'PUT',
                     headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
                     body: formData
@@ -390,7 +704,7 @@
 
         async function changeStatus(id, status) {
             try {
-                const response = await fetch('/api/tasks/' + id + '/status', {
+                const response = await apiFetch('/api/tasks/' + id + '/status', {
                     method: 'PATCH',
                     headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
                     body: new URLSearchParams({ status: String(status) })
@@ -408,7 +722,7 @@
             if (!confirm('Удалить задачу? Все её зависимости и связи с тегами также будут удалены.')) return;
 
             try {
-                const response = await fetch('/api/tasks/' + id, {
+                const response = await apiFetch('/api/tasks/' + id, {
                     method: 'DELETE'
                 });
 
@@ -435,7 +749,7 @@
             const button = document.getElementById('importButton');
             button.disabled = true;
             try {
-                const response = await fetch('/api/tasks/import', {
+                const response = await apiFetch('/api/tasks/import', {
                     method: 'POST', headers: {'Content-Type': ext === 'csv' ? 'text/csv' : 'application/json'},
                     body: await file.arrayBuffer()
                 });
@@ -466,13 +780,14 @@
                 li.textContent = '#' + tag.id + ' ' + tag.name + ' ';
                 const button = document.createElement('button');
                 button.textContent = 'Удалить тег';
+                button.className = 'btn-del';
                 button.onclick = () => deleteTag(tag.id);
                 li.appendChild(button); list.appendChild(li);
             }
         }
         async function tagRequest(url, method, params) {
             try {
-                const response = await fetch(url, {method,
+                const response = await apiFetch(url, {method,
                     headers: {'Content-Type': 'application/x-www-form-urlencoded'},
                     body: new URLSearchParams(params)});
                 if (!response.ok) { await showError(response); return false; }
@@ -510,6 +825,11 @@
         // Уровни рассчитаны сервером; JS только размещает вершины и рисует рёбра.
         function drawGraph(graph) {
             const svg = document.getElementById('dependencyGraph'); svg.textContent = '';
+            if (graph.nodes.length > 300) {
+                svg.setAttribute('width', '0'); svg.setAttribute('height', '0');
+                document.getElementById('graphMessage').textContent = 'Граф слишком велик для SVG (более 300 вершин). Связи и рекомендации доступны ниже.';
+                return;
+            }
             const positions = new Map(), rows = new Map();
             let width = 300, height = 100;
             for (const node of graph.nodes) {
@@ -534,7 +854,7 @@
             }
             for (const node of graph.nodes) {
                 const {x,y} = positions.get(node.task.id), task = node.task;
-                const group = svgElement('g');
+                const group = svgElement('g', {class: 'graph-node graph-' + node.state});
                 group.appendChild(svgElement('title', {}, '#' + task.id + ' ' + task.name + ' — ' + stateNames[node.state]));
                 group.appendChild(svgElement('rect', {x,y,width:210,height:64,fill:'white',stroke:'black'}));
                 group.appendChild(svgElement('text', {x:x+8,y:y+17,'font-size':13,fill:'black'}, '#' + task.id + ' | Приоритет ' + task.priority));
@@ -578,6 +898,7 @@
                 const li = document.createElement('li');
                 li.textContent = '#' + edge.taskId + ' зависит от #' + edge.dependsOnId + ' ';
                 const button = document.createElement('button'); button.textContent = 'Удалить связь';
+                button.className = 'btn-del';
                 button.onclick = () => changeDependency('DELETE', edge.taskId, edge.dependsOnId);
                 li.appendChild(button); list.appendChild(li);
             }
@@ -589,15 +910,31 @@
             dependsOnId = dependsOnId ?? document.getElementById('depBefore').value;
             if (!taskId || !dependsOnId) { alert('Введите оба ID'); return; }
             try {
-                const response = await fetch('/api/dependencies', {method,
+                const response = await apiFetch('/api/dependencies', {method,
                     headers: {'Content-Type': 'application/x-www-form-urlencoded'},
                     body: new URLSearchParams({taskId, dependsOnId})});
                 if (!response.ok) { await showError(response); return; }
                 await loadTasks();
             } catch (error) { console.error(error); alert('Не удалось изменить зависимость'); }
         }
+        // Вкладки на одной странице: серверные маршруты остаются прежними.
+        const pages = Array.from(document.querySelectorAll('[data-page]'));
+        const navLinks = Array.from(document.querySelectorAll('[data-nav]'));
+        function showPage() {
+            const requested = location.hash.slice(1);
+            const page = pages.find(item => item.dataset.page === requested) || pages[0];
+            for (const item of pages) item.hidden = item !== page;
+            for (const link of navLinks) {
+                if (link.dataset.nav === page.dataset.page) link.setAttribute('aria-current', 'page');
+                else link.removeAttribute('aria-current');
+            }
+            if (authenticated) document.title = page.querySelector('h1').textContent + ' — Task Manager';
+            window.scrollTo(0, 0);
+        }
+        window.addEventListener('hashchange', showPage);
+        showPage();
         // Загрузка задач при открытии страницы
-        window.onload = loadTasks;
+        window.onload = initializeAuth;
     </script>
 </body>
 </html>
