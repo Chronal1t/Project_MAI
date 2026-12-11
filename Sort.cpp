@@ -57,10 +57,10 @@ string getattr_string(Task &Arg1, int Arg2)
 {
     switch (Arg2)
     {
-    case 1:
-        return Arg1.name;
-    case 4:
-        return Arg1.deadline;
+        case 1:
+            return Arg1.name;
+        case 4: 
+            return Arg1.deadline;
     }//switch
 }//getattr_string
 

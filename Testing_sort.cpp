@@ -17,7 +17,7 @@ Task Create_Task(int Arg1, string Arg2, int Arg3, bool Arg4, string Arg5, int Ar
     return t;
 }// Create_Task
 
-void Print_Task(Task* A, int size)
+void Print_Task_lst(Task* A, int size)
 {
     for (int i =0 ; i  < size; i++)
     {
@@ -30,8 +30,7 @@ void Print_Task(Task* A, int size)
              << A[i].id_human << ' '
              << A[i].id_team << endl;
     }// for i
-    
-}// Print_Task
+}// Print_Task_lst
 
 int main()
 {
@@ -62,39 +61,39 @@ int main()
     cout << "\nQuicksort\n";
     cout << "\nname\n";
     QuickSort(List, "name", N, 1);
-    Print_Task(List, N);
+    Print_Task_lst(List, N);
     cout << "\npriority\n";
     QuickSort(List, "priority", N, 1);
-    Print_Task(List, N);
+    Print_Task_lst(List, N);
     cout << "\ndeadline\n";
     QuickSort(List, "deadline", N, 1);
-    Print_Task(List, N);
+    Print_Task_lst(List, N);
 
 
 
     cout <<"\nInsertionSort\n";
     cout << "\nname\n";
     InsertionSort(List, "name", N, 1);
-    Print_Task(List, N);
+    Print_Task_lst(List, N);
     cout << "\npriority\n";
     InsertionSort(List, "priority", N, 1);
-    Print_Task(List, N);
+    Print_Task_lst(List, N);
     cout << "\ndeadline\n";
     InsertionSort(List, "deadline", N, 1);
-    Print_Task(List, N);
+    Print_Task_lst(List, N);
 
 
 
     cout <<"\nMergeSort\n";
     cout << "\nname\n";
     MergeSort(List, "name", N, 1);
-    Print_Task(List, N);
+    Print_Task_lst(List, N);
     cout << "\npriority\n";
     MergeSort(List, "priority", N, 1);
-    Print_Task(List, N);
+    Print_Task_lst(List, N);
     cout << "\ndeadline\n";
     MergeSort(List, "deadline", N, 1);
-    Print_Task(List, N);
+    Print_Task_lst(List, N);
 
 
 
@@ -103,36 +102,36 @@ int main()
     cout << "\nQuicksort\n";
     cout << "\nname\n";
     QuickSort(List, "name", N, 0);
-    Print_Task(List, N);
+    Print_Task_lst(List, N);
     cout << "\npriority\n";
     QuickSort(List, "priority", N, 0);
-    Print_Task(List, N);
+    Print_Task_lst(List, N);
     cout << "\ndeadline\n";
     QuickSort(List, "deadline", N, 0);
-    Print_Task(List, N);
+    Print_Task_lst(List, N);
 
     cout <<"\nInsertionSort\n";
     cout << "\nname\n";
     InsertionSort(List, "name", N, 0);
-    Print_Task(List, N);
+    Print_Task_lst(List, N);
     cout << "\npriority\n";
     InsertionSort(List, "priority", N, 0);
-    Print_Task(List, N);
+    Print_Task_lst(List, N);
     cout << "\ndeadline\n";
     InsertionSort(List, "deadline", N, 0);
-    Print_Task(List, N);
+    Print_Task_lst(List, N);
 
 
     cout <<"\nMergeSort\n";
     cout << "\nname\n";
     MergeSort(List, "name", N, 0);
-    Print_Task(List, N);
+    Print_Task_lst(List, N);
     cout << "\npriority\n";
     MergeSort(List, "priority", N, 0);
-    Print_Task(List, N);
+    Print_Task_lst(List, N);
     cout << "\ndeadline\n";
     MergeSort(List, "deadline", N, 0);
-    Print_Task(List, N);
+    Print_Task_lst(List, N);
 
     cout << "ПОЛЯ НЕ СУЩЕСТВУЕТ\n";
     cout << "\nQuicksort\n";
