@@ -4,7 +4,7 @@ Task tasks[MAX_TASKS];
 int taskCount = 0;
 int nextId = 1;
 
-static string escapeJson(const string& str) {
+string escapeJson(const string& str) {
     string result;
     const char HEX[] = "0123456789ABCDEF";
 
@@ -88,14 +88,83 @@ string getTasksJson(const Task arr[], int count) {
     return json + "]";
 }
 
+// Приведение английских и русских букв UTF-8 к нижнему регистру.
+string lowerName(string text) {
+    for (size_t i = 0; i < text.size(); ++i) {
+        unsigned char c = static_cast<unsigned char>(text[i]);
+        if (c >= 'A' && c <= 'Z') {
+            text[i] = static_cast<char>(c + 32);
+        } else if (c == 0xD0 && i + 1 < text.size()) {
+            unsigned char next = static_cast<unsigned char>(text[i + 1]);
+            if (next == 0x81) { // Ё -> ё
+                text[i] = static_cast<char>(0xD1);
+                text[i + 1] = static_cast<char>(0x91);
+            } else if (next >= 0x90 && next <= 0x9F) {
+                text[i + 1] = static_cast<char>(next + 32);
+            } else if (next >= 0xA0 && next <= 0xAF) {
+                text[i] = static_cast<char>(0xD1);
+                text[i + 1] = static_cast<char>(next - 32);
+            }
+            ++i;
+        }
+    }
+    return text;
+}
+
+// Последовательный поиск подстроки без готовых алгоритмов поиска.
+static bool containsName(const string& name, const string& query) {
+    if (query.size() > name.size()) return false;
+    for (size_t i = 0; i <= name.size() - query.size(); ++i) {
+        size_t j = 0;
+        while (j < query.size() && name[i + j] == query[j]) ++j;
+        if (j == query.size()) return true;
+    }
+    return false;
+}
+
 int filterTasks(const Task arr[], int count, optional<bool> status, int priority,
-                Task result[], const string& query) {
+                Task result[], const string& query, const string& deadline,
+                const string& deadlineFrom, const string& deadlineTo) {
     int foundCount = 0;
+    const string normalizedQuery = lowerName(query);
+
     for (int i = 0; i < count; ++i) {
-        if (!query.empty() && arr[i].name.find(query) == string::npos) continue;
-        if (status.has_value() && arr[i].status != *status) continue;
-        if (priority != 0 && arr[i].priority != priority) continue;
-        result[foundCount++] = arr[i];
+        const Task& task = arr[i];
+        if (status.has_value() && task.status != *status) continue;
+        if (priority != 0 && task.priority != priority) continue;
+        if (!query.empty() && !containsName(lowerName(task.name), normalizedQuery)) continue;
+
+        if (deadline == "none") {
+            if (task.deadline.has_value()) continue;
+        } else if (!deadline.empty() || !deadlineFrom.empty() || !deadlineTo.empty()) {
+            if (!task.deadline.has_value()) continue;
+            // YYYY-MM-DD можно сравнивать как строки.
+            if (!deadline.empty() && *task.deadline != deadline) continue;
+            if (!deadlineFrom.empty() && *task.deadline < deadlineFrom) continue;
+            if (!deadlineTo.empty() && *task.deadline > deadlineTo) continue;
+        }
+
+        result[foundCount++] = task;
     }
     return foundCount;
+}
+
+string getTaskStatsJson(const Task arr[], int count) {
+    int done = 0;
+    int byPriority[5] = {};
+    for (int i = 0; i < count; ++i) {
+        if (arr[i].status) ++done;
+        int priority = arr[i].priority;
+        if (priority >= 1 && priority <= 5) ++byPriority[priority - 1];
+    }
+
+    string json = "{\"total\":" + to_string(count);
+    json += ",\"done\":" + to_string(done);
+    json += ",\"undone\":" + to_string(count - done);
+    json += ",\"byPriority\":{";
+    for (int i = 0; i < 5; ++i) {
+        if (i != 0) json += ",";
+        json += "\"" + to_string(i + 1) + "\":" + to_string(byPriority[i]);
+    }
+    return json + "}}";
 }

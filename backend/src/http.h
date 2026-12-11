@@ -32,3 +32,5 @@ HttpRequest parseHttpRequest(const string& raw);
 // 0 — успех; иначе HTTP-код ошибки. Отсутствие длины означает пустое тело.
 int getContentLength(const HttpRequest& req, size_t& length);
 HttpResponse makeErrorResponse(int statusCode, const string& message);
+
+bool isFormRequest(const HttpRequest& req);

@@ -14,9 +14,25 @@ if errorlevel 1 exit /b 1
 
 g++ -std=c++17 -Wall -Wextra -Wpedantic -Isrc ^
     src/http.cpp src/validation.cpp src/tasks.cpp src/router.cpp ^
-    src/controllers.cpp tests/api_test.cpp -o build/tests/api_test.exe
+    src/controllers.cpp src/importer.cpp src/algorithms_search.cpp src/algorithms_sort.cpp src/graph.cpp src/tags.cpp src/algorithms/sort/Addition.cpp tests/api_test.cpp -o build/tests/api_test.exe
 if errorlevel 1 exit /b 1
 build\tests\api_test.exe
+if errorlevel 1 exit /b 1
+
+g++ -std=c++17 -Wall -Wextra -Wpedantic -Isrc ^
+    src/http.cpp src/validation.cpp src/tasks.cpp src/router.cpp ^
+    src/controllers.cpp src/importer.cpp src/algorithms_search.cpp src/algorithms_sort.cpp ^
+    src/graph.cpp src/tags.cpp src/algorithms/sort/Addition.cpp tests/integration_test.cpp -o build/tests/integration_test.exe
+if errorlevel 1 exit /b 1
+build\tests\integration_test.exe
+if errorlevel 1 exit /b 1
+
+g++ -std=c++17 -Wall -Wextra -Wpedantic -Isrc ^
+    src/http.cpp src/validation.cpp src/tasks.cpp src/router.cpp ^
+    src/controllers.cpp src/importer.cpp src/algorithms_search.cpp src/algorithms_sort.cpp ^
+    src/graph.cpp src/tags.cpp src/algorithms/sort/Addition.cpp tests/tags_graph_test.cpp -o build/tests/tags_graph_test.exe
+if errorlevel 1 exit /b 1
+build\tests\tags_graph_test.exe
 if errorlevel 1 exit /b 1
 
 echo ALL TESTS PASSED

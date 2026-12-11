@@ -41,9 +41,27 @@ try {
     Check-Http 'PUT valid' 200 @('-X', 'PUT', '-d', "name=$name&priority=3&deadline=2028-02-29", "${base}/$id")
     $edited = Get-Content -LiteralPath $tmp -Encoding UTF8 -Raw | ConvertFrom-Json
     if ($edited.priority -ne 3 -or $edited.deadline -ne '2028-02-29') { throw 'Edit failed' }
+    Check-Http 'GET by date range' 200 @("${base}?q=$name&deadlineFrom=2028-02-29&deadlineTo=2028-02-29")
+    $found = @(Get-Content -LiteralPath $tmp -Encoding UTF8 -Raw | ConvertFrom-Json)
+    if ($found.Count -ne 1 -or $found[0].id -ne $id) { throw 'Date range failed' }
+    Check-Http 'GET without deadline' 200 @("${base}?q=$name&deadline=none")
+    if ((Get-Content -LiteralPath $tmp -Raw).Trim() -ne '[]') { throw 'No deadline filter failed' }
+    Check-Http 'GET reversed range' 400 @("${base}?deadlineFrom=2028-03-01&deadlineTo=2028-02-29")
+    Check-Http 'GET case insensitive' 200 @("${base}?q=$($name.ToUpperInvariant())")
+    $found = @(Get-Content -LiteralPath $tmp -Encoding UTF8 -Raw | ConvertFrom-Json)
+    if ($found.Count -ne 1 -or $found[0].id -ne $id) { throw 'Case insensitive search failed' }
+    Check-Http 'GET stats' 200 @("${base}/stats")
+    $statsBefore = Get-Content -LiteralPath $tmp -Encoding UTF8 -Raw | ConvertFrom-Json
+    if ($statsBefore.total -ne ($statsBefore.done + $statsBefore.undone)) { throw 'Stats totals mismatch' }
+    $sum = 0
+    foreach ($entry in $statsBefore.byPriority.PSObject.Properties) { $sum += $entry.Value }
+    if ($sum -ne $statsBefore.total) { throw 'Priority totals mismatch' }
     Check-Http 'PATCH complete' 200 @('-X', 'PATCH', '-d', 'status=true', "${base}/$id/status")
     $edited = Get-Content -LiteralPath $tmp -Encoding UTF8 -Raw | ConvertFrom-Json
     if ($edited.status -ne $true) { throw 'Complete failed' }
+    Check-Http 'GET stats after completion' 200 @("${base}/stats")
+    $statsAfter = Get-Content -LiteralPath $tmp -Encoding UTF8 -Raw | ConvertFrom-Json
+    if ($statsAfter.done -ne ($statsBefore.done + 1) -or $statsAfter.undone -ne ($statsBefore.undone - 1)) { throw 'Stats did not update' }
     Check-Http 'PATCH reopen' 200 @('-X', 'PATCH', '-d', 'status=false', "${base}/$id/status")
     $edited = Get-Content -LiteralPath $tmp -Encoding UTF8 -Raw | ConvertFrom-Json
     if ($edited.status -ne $false) { throw 'Reopen failed' }

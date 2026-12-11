@@ -1,0 +1,4 @@
+id,name,priority,status,deadline,tags,dependsOn
+10,Подготовить сервер,5,false,,Проект;Backend,
+20,Подключить алгоритмы,1,false,,Проект;Алгоритмы,10
+30,Проверить систему,2,false,,Проект,10;20

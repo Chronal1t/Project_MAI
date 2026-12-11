@@ -260,3 +260,14 @@ HttpResponse makeErrorResponse(int statusCode, const string& message) {
     res.body = "{\"error\":\"" + message + "\"}";
     return res;
 }
+
+bool isFormRequest(const HttpRequest& req) {
+    string type = req.getHeader("Content-Type");
+    type = type.substr(0, type.find(';'));
+    size_t first = type.find_first_not_of(" \t");
+    if (first == string::npos) return false;
+    type = type.substr(first, type.find_last_not_of(" \t") - first + 1);
+    for (char& c : type) if (c >= 'A' && c <= 'Z') c = static_cast<char>(c - 'A' + 'a');
+    return type == "application/x-www-form-urlencoded";
+}
+

@@ -1,6 +1,9 @@
 #include "controllers.h"
 #include "tasks.h"
 #include "validation.h"
+#include "algorithms_bridge.h"
+#include "graph.h"
+#include "tags.h"
 #include <fstream>
 #include <iterator>
 #include <limits>
@@ -40,16 +43,6 @@ static HttpResponse jsonResponse(const string& body, int code = 200) {
     return res;
 }
 
-static bool isFormRequest(const HttpRequest& req) {
-    string type = req.getHeader("Content-Type");
-    type = type.substr(0, type.find(';'));
-    size_t first = type.find_first_not_of(" \t");
-    if (first == string::npos) return false;
-    type = type.substr(first, type.find_last_not_of(" \t") - first + 1);
-    for (char& c : type) if (c >= 'A' && c <= 'Z') c = static_cast<char>(c - 'A' + 'a');
-    return type == "application/x-www-form-urlencoded";
-}
-
 // Общая проверка формы для создания и редактирования.
 static HttpResponse readTaskFields(const HttpRequest& req, Task& task) {
     if (!isFormRequest(req)) return makeErrorResponse(415, "Unsupported media type");
@@ -85,19 +78,93 @@ static int getPathId(const string& path, const string& suffix = "") {
 HttpResponse handleGetTasks(const HttpRequest& req) {
     map<string, string> params;
     if (!parseParams(req.query, params)) return makeErrorResponse(400, "Invalid parameters");
-    const string& q = params["q"];
+    for (const auto& entry : params) {
+        const string& key = entry.first;
+        if (key != "q" && key != "status" && key != "priority" &&
+            key != "deadline" && key != "deadlineFrom" && key != "deadlineTo" &&
+            key != "tagId" && key != "searchMode" && key != "sort" && key != "algorithm" && key != "direction" && key != "top" && key != "topMethod") {
+            return makeErrorResponse(400, "Invalid parameters");
+        }
+    }
+    string q = params["q"];
+    size_t first = q.find_first_not_of(' ');
+    q = first == string::npos ? "" : q.substr(first, q.find_last_not_of(' ') - first + 1);
+    if (!q.empty() && !isValidTitle(q)) return makeErrorResponse(400, "Invalid query");
     const string& statusStr = params["status"];
     const string& priorityStr = params["priority"];
+    const string& deadline = params["deadline"];
+    const string& deadlineFrom = params["deadlineFrom"];
+    const string& deadlineTo = params["deadlineTo"];
+    if ((deadline != "none" && !isValidDeadline(deadline)) ||
+        !isValidDeadline(deadlineFrom) || !isValidDeadline(deadlineTo)) {
+        return makeErrorResponse(400, "Invalid deadline");
+    }
+    if ((!deadlineFrom.empty() && !deadlineTo.empty() && deadlineFrom > deadlineTo) ||
+        (deadline == "none" && (!deadlineFrom.empty() || !deadlineTo.empty()))) {
+        return makeErrorResponse(400, "Invalid deadline range");
+    }
     if (!priorityStr.empty() && !isValidPriority(priorityStr)) return makeErrorResponse(400, "Invalid priority");
     optional<bool> status;
     if (statusStr == "true") status = true;
     else if (statusStr == "false") status = false;
     else if (!statusStr.empty()) return makeErrorResponse(400, "Invalid status");
     int priority = priorityStr.empty() ? 0 : stoi(priorityStr);
-    if (q.empty() && !status.has_value() && priority == 0) return jsonResponse(getTasksJson(tasks, taskCount));
+    const string& searchMode = params["searchMode"];
+    const string& sort = params["sort"];
+    const string& algorithm = params["algorithm"];
+    const string& direction = params["direction"];
+    const string& top = params["top"];
+    const string& topMethod = params["topMethod"];
+    if ((!searchMode.empty() && searchMode != "linear" && searchMode != "binary") ||
+        (!sort.empty() && sort != "name" && sort != "priority" && sort != "deadline") ||
+        (!algorithm.empty() && algorithm != "quick" && algorithm != "insertion" && algorithm != "merge") ||
+        (!direction.empty() && direction != "asc" && direction != "desc") ||
+        (!top.empty() && !isValidId(top)) ||
+        (!topMethod.empty() && topMethod != "sort" && topMethod != "bst"))
+        return makeErrorResponse(400, "Invalid parameters");
+    const string& tag = params["tagId"];
+    int tagIds[MAX_TASKS], tagCount = 0;
+    if (!tag.empty()) {
+        size_t start = 0;
+        while (true) {
+            size_t end = tag.find(',', start);
+            string value = tag.substr(start, end == string::npos ? end : end - start);
+            if (!isValidId(value) || tagCount == MAX_TASKS) return makeErrorResponse(400, "Invalid ID");
+            int id = stoi(value);
+            if (!tagExists(id)) return makeErrorResponse(404, "Tag not found");
+            tagIds[tagCount++] = id;
+            if (end == string::npos) break;
+            start = end + 1;
+        }
+    }
+    if (!top.empty()) {
+        if (status && *status) return jsonResponse("[]");
+        status = false;
+    }
     Task results[MAX_TASKS];
-    int count = filterTasks(tasks, taskCount, status, priority, results, q);
+    int count = filterTasks(tasks, taskCount, status, priority, results, searchMode == "binary" ? "" : q,
+                            deadline, deadlineFrom, deadlineTo);
+    if (tagCount) {
+        int matched = 0;
+        for (int i = 0; i < count; ++i) {
+            bool all = true;
+            for (int j = 0; j < tagCount; ++j)
+                if (!taskHasTag(results[i].id, tagIds[j])) { all = false; break; }
+            if (all) results[matched++] = results[i];
+        }
+        count = matched;
+    }
+    if (searchMode == "binary" && !q.empty()) {
+        count = binaryNameSearch(results, count, q);
+    }
+    if (!top.empty()) count = topTasks(results, count, stoi(top), topMethod == "bst");
+    else if (!sort.empty()) sortTaskArray(results, count, sort, algorithm, direction != "desc");
     return jsonResponse(getTasksJson(results, count));
+}
+
+HttpResponse handleGetTaskStats(const HttpRequest& req) {
+    if (!req.query.empty()) return makeErrorResponse(400, "Invalid parameters");
+    return jsonResponse(getTaskStatsJson(tasks, taskCount));
 }
 
 HttpResponse handlePostTasks(const HttpRequest& req) {
@@ -148,7 +215,12 @@ HttpResponse handlePatchTaskStatus(const HttpRequest& req) {
     if (params.size() != 1 || params.count("status") != 1) return makeErrorResponse(400, "Invalid parameters");
     const string& status = params.at("status");
     if (status != "true" && status != "false") return makeErrorResponse(400, "Invalid status");
-    task->status = status == "true";
+    bool done = status == "true";
+    if (task->status != done) {
+        if (done && !canCompleteTask(id)) return makeErrorResponse(409, "Task blocked");
+        if (!done && !canReopenTask(id)) return makeErrorResponse(409, "Completed dependent task");
+        task->status = done;
+    }
     return jsonResponse(getTaskJson(*task));
 }
 
@@ -156,5 +228,7 @@ HttpResponse handleDeleteTask(const HttpRequest& req) {
     int id = getPathId(req.path);
     if (id == 0) return makeErrorResponse(400, "Invalid ID");
     if (!deleteTaskById(id)) return makeErrorResponse(404, "Task not found");
+    removeTaskDependencies(id);
+    removeTaskTags(id);
     return jsonResponse("{\"status\":\"ok\"}");
 }

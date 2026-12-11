@@ -1,0 +1,5 @@
+[
+  {"name":"Изучить BST", "priority":2, "status":false, "deadline":null},
+  {"name":"Проверить граф", "priority":1, "status":false, "deadline":"2026-12-13"},
+  {"name":"Написать тесты", "priority":3, "status":true}
+]
