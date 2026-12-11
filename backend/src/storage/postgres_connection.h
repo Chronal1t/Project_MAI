@@ -1,7 +1,7 @@
 #pragma once
 
-#include <libpq-fe.h>
-#include <memory>
+#include <libpq-fe.h> // РАбота с PostgreSQL
+#include <memory> // Умный указатель
 
 namespace storage
 {
