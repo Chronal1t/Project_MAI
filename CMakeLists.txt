@@ -35,8 +35,13 @@ if(WIN32)
         backend/src/graph.cpp
         backend/src/tags.cpp
         backend/src/algorithms/sort/Addition.cpp
+        backend/src/auth.cpp
+        backend/src/auth_crypto.cpp
+        backend/src/auth_sessions.cpp
+        backend/src/teams.cpp
+        backend/src/exporter.cpp
     )
-    target_link_libraries(taskmanager PRIVATE ws2_32) # Подключение WinSock к серверу
+    target_link_libraries(taskmanager PRIVATE ws2_32 bcrypt) # Подключение WinSock к серверу
 
     if(MSVC)
         target_compile_options(taskmanager PRIVATE /utf-8 /W3 /wd4996 /wd4267)

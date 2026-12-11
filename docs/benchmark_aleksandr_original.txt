@@ -1,0 +1,66 @@
+
+Size 100 (ms)
+Linear per call: 3.65e-05
+Binary per call: 4.9e-06
+Sort by ID: 0.0156
+Top 10 BST: 0.0233
+Top 10 full sort: 0.1444
+Field	QuickSort	InsertionSort	MergeSort
+priority	0.0141	0.0289	0.0503
+deadline	0.0205	0.0305	0.0506
+name	0.4314	0.7734	0.362
+
+Size 500 (ms)
+Linear per call: 0.0001342
+Binary per call: 6.7e-06
+Sort by ID: 0.0628
+Top 10 BST: 0.1008
+Top 10 full sort: 0.6863
+Field	QuickSort	InsertionSort	MergeSort
+priority	0.078	0.5531	0.2238
+deadline	0.1158	0.7963	0.2411
+name	2.4736	19.2669	2.843
+
+Size 1000 (ms)
+Linear per call: 0.0003127
+Binary per call: 7.7e-06
+Sort by ID: 0.1413
+Top 10 BST: 0.2379
+Top 10 full sort: 1.3722
+Field	QuickSort	InsertionSort	MergeSort
+priority	0.1625	2.1403	0.4868
+deadline	0.2526	2.6633	0.5311
+name	4.9636	80.8842	5.581
+
+Size 5000 (ms)
+Linear per call: 0.0015513
+Binary per call: 9.8e-06
+Sort by ID: 0.7588
+Top 10 BST: 1.2195
+Top 10 full sort: 7.9825
+Field	QuickSort	InsertionSort	MergeSort
+priority	0.8716	32.8083	2.4101
+deadline	1.3118	61.6503	2.6675
+name	34.3452	2203.79	38.9399
+
+Size 10000 (ms)
+Linear per call: 0.0028122
+Binary per call: 1.07e-05
+Sort by ID: 1.6004
+Top 10 BST: 3.497
+Top 10 full sort: 14.8353
+Field	QuickSort	InsertionSort	MergeSort
+priority	1.9824	123.236	4.5303
+deadline	2.793	239.884	4.8837
+name	69.742	8753.19	84.1886
+
+Size 50000 (ms)
+Linear per call: 0.0712057
+Binary per call: 1.3e-05
+Sort by ID: 9.5171
+Top 10 BST: 18.4356
+Top 10 full sort: 84.1521
+Field	QuickSort	InsertionSort	MergeSort
+priority	10.68	4378.51	25.7712
+deadline	18.6855	6168.74	29.9409
+name	443.919	233821	551.038

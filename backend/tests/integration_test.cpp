@@ -5,6 +5,9 @@
 #include "tasks.h"
 #include <iostream>
 #include <limits>
+
+using namespace std;
+
 int total=0,passed=0;
 void check(const char* label,bool ok){++total;if(ok)++passed;cout<<(ok?"[OK] ":"[FAIL] ")<<label<<'\n';}
 HttpRequest request(string method,string path,string body="",string type="application/x-www-form-urlencoded",string query=""){

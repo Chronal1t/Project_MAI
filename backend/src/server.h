@@ -9,8 +9,6 @@
 #include <ws2tcpip.h>
 #include "http.h"
 
-using namespace std;
-
 class SocketServer {
 private:
     SOCKET serverSocket;
@@ -24,7 +22,7 @@ public:
     SocketServer& operator=(const SocketServer&) = delete;
     bool start();
     void stop();
-    
+
     SOCKET acceptClient();
     HttpRequest receiveRequest(SOCKET clientSocket);
     void sendResponse(SOCKET clientSocket, const HttpResponse& res);

@@ -1,13 +1,22 @@
+#ifndef WIN32_LEAN_AND_MEAN
+#define WIN32_LEAN_AND_MEAN
+#endif
+#ifndef NOMINMAX
+#define NOMINMAX
+#endif
+#include <winsock2.h>
+#include <windows.h>
 #include <iostream>
 #include <atomic>
 #include "tasks.h"
 #include "server.h"
-#include <windows.h>
 #include "router.h"
 #include "controllers.h"
 #include "importer.h"
 #include "graph.h"
 #include "tags.h"
+#include "auth.h"
+#include "exporter.h"
 
 using namespace std;
 
@@ -29,11 +38,6 @@ int main() {
         return 1;
     }
 
-    // Инициализация данных
-    tasks[0] = {nextId++, 1, nullopt, "Купить молоко", 1, false, string("2026-11-10")};
-    tasks[1] = {nextId++, 1, nullopt, "Выучить сокеты", 5, false, string("2026-11-15")};
-    taskCount = 2;
-
     SocketServer server(8080);
     if (!server.start()) {
         return 1;
@@ -46,6 +50,7 @@ int main() {
     router.add("GET", "/api/tasks/stats", handleGetTaskStats);
     router.add("POST", "/api/tasks", handlePostTasks);
     router.add("POST", "/api/tasks/import", handleImportTasks);
+    router.add("GET", "/api/tasks/export", handleExportTasks);
     router.add("GET", "/api/dependencies", handleDependencies);
     router.add("POST", "/api/dependencies", handleDependencies);
     router.add("DELETE", "/api/dependencies", handleDependencies);
@@ -64,15 +69,23 @@ int main() {
 
     while (!stopRequested.load()) {
         SOCKET client = server.acceptClient();
-        if (client == INVALID_SOCKET) continue;
+        if (client == INVALID_SOCKET) {
+            continue;
+        }
 
         HttpRequest req = server.receiveRequest(client);
 
         if (req.errorStatus != 0) {
             string message = "Bad request";
-            if (req.errorStatus == 413) message = "Request body too large";
-            if (req.errorStatus == 431) message = "Request headers too large";
-            if (req.errorStatus == 417) message = "Unsupported expectation";
+            if (req.errorStatus == 413) {
+                message = "Request body too large";
+            }
+            if (req.errorStatus == 431) {
+                message = "Request headers too large";
+            }
+            if (req.errorStatus == 417) {
+                message = "Unsupported expectation";
+            }
             server.sendResponse(client, makeErrorResponse(req.errorStatus, message));
             continue;
         }
@@ -82,7 +95,7 @@ int main() {
             continue;
         }
         cout << "[" << req.method << "] " << req.path << endl;
-        HttpResponse res = router.dispatch(req);
+        HttpResponse res = dispatchAuthenticated(router, req);
 
         server.sendResponse(client, res);
     }

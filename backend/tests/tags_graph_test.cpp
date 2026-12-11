@@ -6,6 +6,8 @@
 #include "router.h"
 #include <iostream>
 
+using namespace std;
+
 int total = 0, passed = 0;
 void check(const char* label, bool ok) {
     ++total;

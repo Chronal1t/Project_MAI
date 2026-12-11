@@ -4,12 +4,13 @@ $ErrorActionPreference = 'Stop'
 $base = 'http://127.0.0.1:8080/api/tasks'
 $name = 'Smoke-' + [guid]::NewGuid().ToString('N')
 $tmp = [System.IO.Path]::GetTempFileName()
+$cookie = [System.IO.Path]::GetTempFileName()
 $id = $null
 $passed = 0
 
 function Check-Http {
     param([string]$Name, [int]$Expected, [string[]]$CurlArgs)
-    $status = & curl.exe -sS --max-time 10 -o $tmp -w '%{http_code}' @CurlArgs
+    $status = & curl.exe -sS --max-time 10 -o $tmp -w '%{http_code}' -b $cookie -c $cookie @CurlArgs
     if ($LASTEXITCODE -ne 0 -or [string]$status -ne [string]$Expected) {
         throw "[FAIL] $Name : expected $Expected, received $status"
     }
@@ -18,7 +19,8 @@ function Check-Http {
 }
 
 try {
-    Check-Http 'GET tasks' 200 @($base)
+    Check-Http 'Register smoke user' 201 @('-d', "username=$($name.Substring(0,30))&password=SmokePassword123!", 'http://127.0.0.1:8080/api/auth/register')
+    Check-Http 'GET tasks'  200 @($base)
     Check-Http 'POST valid' 201 @('-d', "name=$name&priority=1", $base)
     Check-Http 'GET created' 200 @("${base}?q=$name")
     $found = @(Get-Content -LiteralPath $tmp -Encoding UTF8 -Raw | ConvertFrom-Json)
@@ -73,7 +75,8 @@ try {
 }
 finally {
     if ($null -ne $id) {
-        & curl.exe -sS --max-time 10 -X DELETE "${base}/$id" | Out-Null
+        & curl.exe -sS --max-time 10 -b $cookie -X DELETE "${base}/$id" | Out-Null
     }
-    Remove-Item -LiteralPath $tmp -Force
+    & curl.exe -sS --max-time 10 -b $cookie -X POST http://127.0.0.1:8080/api/auth/logout | Out-Null
+    Remove-Item -LiteralPath $tmp,$cookie -Force
 }

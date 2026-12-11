@@ -2,6 +2,8 @@
 #include <iostream>
 #include <limits>
 
+using namespace std;
+
 int total = 0;
 int passed = 0;
 

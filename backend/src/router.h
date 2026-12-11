@@ -4,17 +4,15 @@
 #include <functional>
 #include "http.h"
 
-using namespace std;
-
 class Router {
 public:
-    using Handler = function<HttpResponse(const HttpRequest&)>;
-    
-    void add(const string& method, const string& path, Handler handler);
-    void addPrefix(const string& method, const string& prefix, Handler handler);
+    using Handler = std::function<HttpResponse(const HttpRequest&)>;
+
+    void add(const std::string& method, const std::string& path, Handler handler);
+    void addPrefix(const std::string& method, const std::string& prefix, Handler handler);
     HttpResponse dispatch(const HttpRequest& req);
 
 private:
-    map<string, Handler> routes;
-    map<string, Handler> prefixes;
+    std::map<std::string, Handler> routes;
+    std::map<std::string, Handler> prefixes;
 };

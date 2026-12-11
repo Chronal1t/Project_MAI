@@ -2,7 +2,7 @@
 #include <string>
 #include <optional>
 
-// Поля и типы совпадают со storage::StoredTask.
+// Модель приложения; при подключении БД используется адаптер StoredTask.
 struct Task {
     int id;
     std::optional<int> ownerId;
@@ -13,7 +13,13 @@ struct Task {
     std::optional<std::string> deadline;
 };
 
-constexpr int MAX_TASKS = 1000;
-extern Task tasks[MAX_TASKS];
+// Защитный предел на пользователя, память выделяется по мере роста.
+constexpr int MAX_TASKS = 50000;
+extern Task* tasks;
+bool reserveTasks(int required);
+int currentOwnerId();
+std::optional<int> currentTeamId();
+void discardTaskWorkspace(int id);
+void swapTaskWorkspace(int ownerId);
 extern int taskCount;
 extern int nextId;

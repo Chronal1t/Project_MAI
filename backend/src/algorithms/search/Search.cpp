@@ -24,15 +24,13 @@ string Search::normalize(const string& s) {
 
     // 2. Ищем пробелы в конце
     std::size_t end = res.length() - 1;
-    while (end > start &&
-        (res[end] == ' ' || res[end] == '\t' ||
-            res[end] == '\n' || res[end] == '\r'))
+    while (end > start && (res[end] == ' ' || res[end] == '\t' || res[end] == '\n' || res[end] == '\r'))
     {
         end--;
     }
 
     // 3. Собираем новую строку (от start до end включительно)
-    string result = "";
+    /*string result = "";
     for (std::size_t i = start; i <= end; i++)
     {
         // Перевод в нижний регистр
@@ -43,26 +41,40 @@ string Search::normalize(const string& s) {
         result += c;
     }
 
+    return result;*/
+    const string upper = u8"АБВГДЕЁЖЗИЙКЛМНОПРСТУФХЦЧШЩЪЫЬЭЮЯ";
+    const string lower = u8"абвгдеёжзийклмнопрстуфхцчшщъыьэюя";
+    string result;
+
+    for (std::size_t i = start; i <= end; i++)
+    {
+        char c = res[i];
+
+        if (c >= 'A' && c <= 'Z')
+        {
+          c = c + ('a' - 'A');
+        }
+
+        if (i < end)
+        {
+            string letter = res.substr(i, 2);
+           size_t position = upper.find(letter);
+
+           if (position != string::npos && position%2==0)
+          {
+             result += lower.substr(position, 2);
+             i++;
+                continue;
+            }
+        }
+
+        result += c;
+    }
+
     return result;
 }
 
-/*string Search::normalize(const string& s) {
-    string res = s;
 
-    size_t start = res.find_first_not_of(" \t\n\r");// ищем  первый символе !=" "
-    if (start == string::npos)
-    {
-        return "";
-    }
-
-    res.erase(0, start);
-
-    size_t end = res.find_last_not_of(" \t\n\r");
-    res.erase(end + 1);
-
-    transform(res.begin(), res.end(), res.begin(), ::tolower);
-    return res;
-}*/
 
 int* Search::linear_Search_By_Name(const Task* tasks, int size,
                                    const string& word, int& count) {

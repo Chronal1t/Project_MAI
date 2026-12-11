@@ -1,8 +1,80 @@
 #include "tasks.h"
 
-Task tasks[MAX_TASKS];
+#include <memory>
+#include <map>
+#include <utility>
+#include <stdexcept>
+
+using namespace std;
+
+namespace {
+struct TaskWorkspace {
+    std::unique_ptr<Task[]> data{new Task[16]{}};
+    int capacity = 16;
+    int count = 0;
+    int next = 1;
+};
+TaskWorkspace active;
+std::map<int, TaskWorkspace> workspaces;
+int activeWorkspaceId = 0;
+} // namespace
+Task* tasks = active.data.get();
 int taskCount = 0;
 int nextId = 1;
+int currentOwnerId() {
+    if (activeWorkspaceId > 0) {
+        return activeWorkspaceId;
+    }
+    return 1;
+}
+optional<int> currentTeamId() {
+    if (activeWorkspaceId < 0) {
+        return -activeWorkspaceId;
+    }
+    return nullopt;
+}
+void discardTaskWorkspace(int id) {
+    workspaces.erase(id);
+}
+void swapTaskWorkspace(int id) {
+    auto& other = workspaces[id];
+    active.count = taskCount;
+    active.next = nextId;
+    std::swap(active, other);
+    tasks = active.data.get();
+    taskCount = active.count;
+    nextId = active.next;
+    if (activeWorkspaceId != 0) {
+        activeWorkspaceId = 0;
+    } else {
+        activeWorkspaceId = id;
+    }
+}
+// Указатели на элементы действительны только до расширения массива.
+bool reserveTasks(int required) {
+    if (required < 0 || required > MAX_TASKS) {
+        return false;
+    }
+    if (required <= active.capacity) {
+        return true;
+    }
+    int capacity = active.capacity;
+    while (capacity < required) {
+        if (capacity > MAX_TASKS / 2) {
+            capacity = MAX_TASKS;
+        } else {
+            capacity *= 2;
+        }
+    }
+    std::unique_ptr<Task[]> data(new Task[capacity]{});
+    for (int i = 0; i < taskCount; ++i) {
+        data[i] = std::move(tasks[i]);
+    }
+    active.data = std::move(data);
+    active.capacity = capacity;
+    tasks = active.data.get();
+    return true;
+}
 
 string escapeJson(const string& str) {
     string result;
@@ -11,37 +83,36 @@ string escapeJson(const string& str) {
     for (unsigned char c : str) {
 
         switch (c) {
-            case '"':
-                result += "\\\"";
-                break;
-            case '\\':
-                result += "\\\\";
-                break;
-            case '\n':
-                result += "\\n";
-                break;
-            case '\r':
-                result += "\\r";
-                break;
-            case '\t':
-                result += "\\t";
-                break;
-            case '\b':
-                result += "\\b";
-                break;
-            case '\f':
-                result += "\\f";
-                break;
-            default:
-                if (c < 32) {
-                    result += "\\u00";
-                    result += HEX[c / 16];
-                    result += HEX[c % 16];
-                }
-                else {
-                    result += static_cast<char>(c);
-                }
-                break;
+        case '"':
+            result += "\\\"";
+            break;
+        case '\\':
+            result += "\\\\";
+            break;
+        case '\n':
+            result += "\\n";
+            break;
+        case '\r':
+            result += "\\r";
+            break;
+        case '\t':
+            result += "\\t";
+            break;
+        case '\b':
+            result += "\\b";
+            break;
+        case '\f':
+            result += "\\f";
+            break;
+        default:
+            if (c < 32) {
+                result += "\\u00";
+                result += HEX[c / 16];
+                result += HEX[c % 16];
+            } else {
+                result += static_cast<char>(c);
+            }
+            break;
         }
     }
     return result;
@@ -49,7 +120,9 @@ string escapeJson(const string& str) {
 
 Task* findTaskById(int id) {
     for (int i = 0; i < taskCount; ++i) {
-        if (tasks[i].id == id) return &tasks[i];
+        if (tasks[i].id == id) {
+            return &tasks[i];
+        }
     }
     return nullptr;
 }
@@ -60,7 +133,8 @@ bool deleteTaskById(int id) {
             for (int j = i; j < taskCount - 1; ++j) {
                 tasks[j] = tasks[j + 1];
             }
-            tasks[--taskCount] = Task{};
+            taskCount--;
+            tasks[taskCount] = Task{};
             return true;
         }
     }
@@ -82,7 +156,9 @@ string getTaskJson(const Task& task) {
 string getTasksJson(const Task arr[], int count) {
     string json = "[";
     for (int i = 0; i < count; ++i) {
-        if (i != 0) json += ",";
+        if (i != 0) {
+            json += ",";
+        }
         json += getTaskJson(arr[i]);
     }
     return json + "]";
@@ -113,35 +189,57 @@ string lowerName(string text) {
 
 // Последовательный поиск подстроки без готовых алгоритмов поиска.
 static bool containsName(const string& name, const string& query) {
-    if (query.size() > name.size()) return false;
+    if (query.size() > name.size()) {
+        return false;
+    }
     for (size_t i = 0; i <= name.size() - query.size(); ++i) {
         size_t j = 0;
-        while (j < query.size() && name[i + j] == query[j]) ++j;
-        if (j == query.size()) return true;
+        while (j < query.size() && name[i + j] == query[j]) {
+            ++j;
+        }
+        if (j == query.size()) {
+            return true;
+        }
     }
     return false;
 }
 
-int filterTasks(const Task arr[], int count, optional<bool> status, int priority,
-                Task result[], const string& query, const string& deadline,
-                const string& deadlineFrom, const string& deadlineTo) {
+int filterTasks(const Task arr[], int count, optional<bool> status, int priority, Task result[],
+                const string& query, const string& deadline, const string& deadlineFrom,
+                const string& deadlineTo) {
     int foundCount = 0;
     const string normalizedQuery = lowerName(query);
 
     for (int i = 0; i < count; ++i) {
         const Task& task = arr[i];
-        if (status.has_value() && task.status != *status) continue;
-        if (priority != 0 && task.priority != priority) continue;
-        if (!query.empty() && !containsName(lowerName(task.name), normalizedQuery)) continue;
+        if (status.has_value() && task.status != *status) {
+            continue;
+        }
+        if (priority != 0 && task.priority != priority) {
+            continue;
+        }
+        if (!query.empty() && !containsName(lowerName(task.name), normalizedQuery)) {
+            continue;
+        }
 
         if (deadline == "none") {
-            if (task.deadline.has_value()) continue;
+            if (task.deadline.has_value()) {
+                continue;
+            }
         } else if (!deadline.empty() || !deadlineFrom.empty() || !deadlineTo.empty()) {
-            if (!task.deadline.has_value()) continue;
+            if (!task.deadline.has_value()) {
+                continue;
+            }
             // YYYY-MM-DD можно сравнивать как строки.
-            if (!deadline.empty() && *task.deadline != deadline) continue;
-            if (!deadlineFrom.empty() && *task.deadline < deadlineFrom) continue;
-            if (!deadlineTo.empty() && *task.deadline > deadlineTo) continue;
+            if (!deadline.empty() && *task.deadline != deadline) {
+                continue;
+            }
+            if (!deadlineFrom.empty() && *task.deadline < deadlineFrom) {
+                continue;
+            }
+            if (!deadlineTo.empty() && *task.deadline > deadlineTo) {
+                continue;
+            }
         }
 
         result[foundCount++] = task;
@@ -153,9 +251,13 @@ string getTaskStatsJson(const Task arr[], int count) {
     int done = 0;
     int byPriority[5] = {};
     for (int i = 0; i < count; ++i) {
-        if (arr[i].status) ++done;
+        if (arr[i].status) {
+            ++done;
+        }
         int priority = arr[i].priority;
-        if (priority >= 1 && priority <= 5) ++byPriority[priority - 1];
+        if (priority >= 1 && priority <= 5) {
+            ++byPriority[priority - 1];
+        }
     }
 
     string json = "{\"total\":" + to_string(count);
@@ -163,7 +265,9 @@ string getTaskStatsJson(const Task arr[], int count) {
     json += ",\"undone\":" + to_string(count - done);
     json += ",\"byPriority\":{";
     for (int i = 0; i < 5; ++i) {
-        if (i != 0) json += ",";
+        if (i != 0) {
+            json += ",";
+        }
         json += "\"" + to_string(i + 1) + "\":" + to_string(byPriority[i]);
     }
     return json + "}}";
