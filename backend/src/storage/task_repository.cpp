@@ -41,11 +41,12 @@ int readInt(const PGresult* result, int column)
     return value;
 }
 
-std::optional<int> readOptionalInt(const PGresult* result, int column)
+// Ноль в C++ означает, что в базе ID не задан
+int readId(const PGresult* result, int column)
 {
     if (PQgetisnull(result, 0, column))
     {
-        return std::nullopt;
+        return 0;
     }
     return readInt(result, column);
 }
@@ -55,9 +56,22 @@ std::optional<int> readOptionalInt(const PGresult* result, int column)
 // Добавление задачи и получение её ID
 int createTask(PGconn& connection, const NewTask& task)
 {
+    if (task.priority < 1 || task.priority > 5)
+    {
+        throw std::invalid_argument("Task priority must be between 1 and 5.");
+    }
+    if (task.ownerId < 0 || task.teamId < 0)
+    {
+        throw std::invalid_argument("Task owner and team IDs cannot be negative.");
+    }
+    if (task.ownerId == 0 && task.teamId == 0)
+    {
+        throw std::invalid_argument("Task must have an owner or a team.");
+    }
+
     // Текстовые параметры libpq заканчиваются нулевым байтом
     if (task.name.find('\0') != std::string::npos ||
-        (task.deadline && task.deadline->find('\0') != std::string::npos))
+        task.deadline.find('\0') != std::string::npos)
     {
         throw std::invalid_argument("Task text must not contain a null byte.");
     }
@@ -68,19 +82,19 @@ int createTask(PGconn& connection, const NewTask& task)
 
     // Значения перечислены в порядке $1, $2 и так далее. nullptr означает SQL NULL
     const char* parameters[] = {nullptr, nullptr, task.name.c_str(), priority.c_str(), nullptr};
-    if (task.ownerId.has_value())
+    if (task.ownerId != 0)
     {
-        ownerId = std::to_string(*task.ownerId);
+        ownerId = std::to_string(task.ownerId);
         parameters[0] = ownerId.c_str();
     }
-    if (task.teamId.has_value())
+    if (task.teamId != 0)
     {
-        teamId = std::to_string(*task.teamId);
+        teamId = std::to_string(task.teamId);
         parameters[1] = teamId.c_str();
     }
-    if (task.deadline.has_value())
+    if (!task.deadline.empty())
     {
-        parameters[4] = task.deadline->c_str();
+        parameters[4] = task.deadline.c_str();
     }
 
     const char* sql = "INSERT INTO public.tasks (owner_id, team_id, name, priority, deadline) "
@@ -98,8 +112,7 @@ std::optional<StoredTask> findTaskById(PGconn& connection, int id)
 {
     const std::string taskId = std::to_string(id);
     const char* parameters[] = {taskId.c_str()};
-    const char* sql = "SELECT id, owner_id, team_id, name, priority, status, deadline "
-                      "FROM public.tasks WHERE id = $1";
+    const char* sql = "SELECT id, owner_id, team_id, name, priority, status, deadline FROM public.tasks WHERE id = $1";
     QueryResult result = query(connection, sql, 1, parameters);
     if (PQntuples(result.get()) == 0)
     {
@@ -116,8 +129,8 @@ std::optional<StoredTask> findTaskById(PGconn& connection, int id)
     // Заполняем поля по порядку столбцов в SELECT
     StoredTask task;
     task.id = readInt(result.get(), 0);
-    task.ownerId = readOptionalInt(result.get(), 1);
-    task.teamId = readOptionalInt(result.get(), 2);
+    task.ownerId = readId(result.get(), 1);
+    task.teamId = readId(result.get(), 2);
     task.name = PQgetvalue(result.get(), 0, 3);
     task.priority = readInt(result.get(), 4);
     task.status = (status == "t");

@@ -11,23 +11,23 @@ namespace storage
 // Поля для создания задачи. ID и начальный статус назначает база
 struct NewTask
 {
-    std::optional<int> ownerId;
-    std::optional<int> teamId;
+    int ownerId = 0;
+    int teamId = 0;
     std::string name;
-    int priority = 0;
-    std::optional<std::string> deadline;
+    int priority = 5;
+    std::string deadline;
 };
 
 // Задача, считанная из базы
 struct StoredTask
 {
     int id;
-    std::optional<int> ownerId;
-    std::optional<int> teamId;
+    int ownerId = 0;
+    int teamId = 0;
     std::string name;
     int priority;
     bool status;
-    std::optional<std::string> deadline;
+    std::string deadline;
 };
 
 int createTask(PGconn& connection, const NewTask& task);
