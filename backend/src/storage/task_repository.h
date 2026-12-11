@@ -4,6 +4,7 @@
 
 #include <optional>
 #include <string>
+#include <vector>
 
 namespace storage
 {
@@ -34,5 +35,14 @@ int createTask(PGconn& connection, const NewTask& task);
 
 // Если строки нет, возвращаем std::nullopt. Ошибка запроса даёт исключение
 std::optional<StoredTask> findTaskById(PGconn& connection, int id);
+
+// Личные задачи пользователя и командные, которые он взял
+std::vector<StoredTask> findTasksByOwnerId(PGconn& connection, int ownerId);
+
+// Только личные задачи пользователя, без задач команды
+std::vector<StoredTask> findPersonalTasksByOwnerId(PGconn& connection, int ownerId);
+
+// Все задачи команды, в том числе без исполнителя
+std::vector<StoredTask> findTasksByTeamId(PGconn& connection, int teamId);
 
 } // namespace storage
