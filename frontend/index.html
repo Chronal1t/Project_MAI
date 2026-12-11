@@ -1,0 +1,729 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Task Manager</title>
+    <style>
+        /* Основные цвета и размеры */
+        :root {
+            color-scheme: light;
+            --bg: #f5f7fb; --surface: #fff; --text: #17243b;
+            --muted: #627087; --border: #dce3ed; --primary: #2857b8;
+            --primary-light: #edf3ff; --danger: #a62e3a; --green: #18764b;
+            --radius: 12px;
+        }
+        * { box-sizing: border-box; }
+        [hidden] { display: none !important; }
+        body { margin: 0; background: var(--bg); color: var(--text); font: 14px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif; }
+        h1, h2, h3, h4, p { margin: 0; }
+        h1 { font-size: clamp(26px, 3vw, 34px); letter-spacing: -.03em; line-height: 1.2; }
+        h2, h3 { font-size: 17px; font-weight: 650; }
+        h4 { font-size: 15px; font-weight: 650; }
+        p + p { margin-top: 8px; }
+        .muted, .hint { color: var(--muted); }
+        .hint { font-size: 13px; }
+        a { color: var(--primary); }
+        .layout { min-height: 100vh; display: grid; grid-template-columns: 220px minmax(0, 1fr); }
+        .sidebar { position: sticky; top: 0; height: 100vh; background: var(--surface); border-right: 1px solid var(--border); display: flex; flex-direction: column; padding: 24px 14px; }
+        .brand { display: flex; align-items: center; gap: 10px; padding: 0 8px 26px; font-size: 17px; font-weight: 750; letter-spacing: -.02em; }
+        .brand-mark { width: 36px; height: 36px; border-radius: 9px; background: var(--primary); color: white; display: grid; place-items: center; flex: none; }
+        .brand-mark svg { width: 23px; height: 23px; stroke: currentColor; fill: none; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+        .nav-caption { padding: 0 10px 8px; color: var(--muted); font-size: 11px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; }
+        .nav { display: grid; gap: 4px; }
+        .nav a { display: flex; gap: 10px; align-items: center; text-decoration: none; padding: 11px 10px; border-radius: 8px; color: #43516a; font-weight: 550; white-space: nowrap; }
+        .nav svg { width: 19px; height: 19px; flex: none; stroke: currentColor; fill: none; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+        .nav a:hover { background: #f1f4f9; }
+        .nav a[aria-current="page"] { background: var(--primary-light); color: var(--primary); font-weight: 700; }
+        .sidebar-footer { margin-top: auto; padding: 16px 10px 0; border-top: 1px solid var(--border); color: var(--muted); font-size: 12px; }
+        main { min-width: 0; width: 100%; max-width: 1500px; padding: 30px clamp(16px, 3vw, 44px) 48px; margin: 0 auto; }
+        .page-heading { margin-bottom: 22px; display: flex; justify-content: space-between; align-items: center; gap: 16px; }
+        .page-heading p { margin-top: 6px; color: var(--muted); }
+        .panel, .form-container { border: 1px solid var(--border); border-radius: var(--radius); padding: 20px; margin-bottom: 16px; background: var(--surface); min-width: 0; }
+        .panel h3, .form-container h3 { margin-bottom: 14px; }
+        .form-grid { display: grid; grid-template-columns: minmax(0, 2fr) minmax(120px, .75fr) minmax(140px, 1fr); align-items: end; gap: 12px; }
+        label { display: grid; gap: 6px; color: #47566d; font-size: 13px; font-weight: 550; min-width: 0; }
+        input, select, button { font: inherit; }
+        input:not([type="checkbox"]), select { min-width: 0; width: 100%; border: 1px solid #cbd5e2; background: white; color: var(--text); border-radius: 7px; padding: 8px 11px; min-height: 39px; }
+        input::placeholder { color: #7a8798; }
+        input:disabled, select:disabled { background: #f1f3f6; color: var(--muted); }
+        select[multiple] { min-height: 82px; }
+        input[type="checkbox"] { accent-color: var(--primary); width: 16px; height: 16px; margin: 0; }
+        input[type="file"] { max-width: 100%; padding: 8px; }
+        input[type="file"]::file-selector-button { border: 0; border-radius: 5px; background: var(--primary-light); color: var(--primary); padding: 7px 10px; margin-right: 10px; cursor: pointer; }
+        button { border: 1px solid #cbd5e2; border-radius: 7px; background: white; color: #35465e; font-weight: 600; padding: 8px 12px; min-height: 36px; cursor: pointer; white-space: nowrap; }
+        button:hover:not(:disabled) { background: #f0f4f9; }
+        button:disabled { cursor: not-allowed; opacity: .58; }
+        .btn-primary { background: var(--primary); border-color: var(--primary); color: white; }
+        .btn-primary:hover:not(:disabled) { background: #20489e; }
+        .btn-secondary { background: white; }
+        .btn-del { color: var(--danger); background: #fff; border-color: #e8cdd0; }
+        .btn-del:hover:not(:disabled) { background: #fceef0; }
+        .btn-toggle { color: var(--green); border-color: #bdddcf; }
+        :focus-visible { outline: 3px solid #92b8ff; outline-offset: 2px; }
+        .actions { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-top: 14px; }
+        .actions #foundCount { margin-left: auto; font-size: 13px; color: var(--muted); }
+        .filter-grid { display: grid; gap: 12px; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); align-items: end; }
+        .quick-filters { grid-template-columns: minmax(180px, 2fr) minmax(125px, 1fr) minmax(100px, 1fr); }
+        details { margin-top: 14px; border-top: 1px solid var(--border); padding-top: 12px; }
+        summary { cursor: pointer; color: var(--primary); font-weight: 600; }
+        details .filter-grid { margin-top: 12px; }
+        .check-label { display: flex; flex-direction: row; align-items: center; align-self: end; min-height: 39px; }
+        .table-panel { padding: 0; overflow: hidden; }
+        .table-heading { padding: 16px 20px; border-bottom: 1px solid var(--border); display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+        .table-heading h3 { margin: 0; }
+        .table-wrap { overflow: auto; }
+        table { border-collapse: collapse; width: 100%; min-width: 820px; font-size: 13px; }
+        th { text-align: left; background: #f5f7fa; color: #55647a; font-size: 12px; font-weight: 650; white-space: nowrap; }
+        th, td { padding: 12px 10px; border-bottom: 1px solid #e8edf4; vertical-align: middle; }
+        th:first-child, td:first-child { padding-left: 20px; }
+        th:last-child, td:last-child { padding-right: 20px; }
+        td:nth-child(2) { min-width: 160px; max-width: 310px; font-weight: 600; overflow-wrap: anywhere; }
+        td:nth-child(4), td:nth-child(5), td:nth-child(6) { min-width: 95px; overflow-wrap: anywhere; }
+        td:nth-child(6) { max-width: 200px; }
+        tr:last-child td { border-bottom: 0; }
+        tbody tr:hover { background: #fafbfd; }
+        .task-actions { min-width: 190px; }
+        .task-actions button { padding: 5px 8px; font-size: 12px; min-height: 30px; margin: 3px 4px 3px 0; }
+        .priority-cell { font-weight: 700; font-variant-numeric: tabular-nums; }
+        .p1 { color: var(--danger); } .p2 { color: #a56015; }
+        .state-done { color: var(--green); } .state-blocked, .overdue { color: var(--danger); } .state-open { color: var(--muted); }
+        .stats-grid { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 14px; margin-bottom: 20px; }
+        .stats-grid > div { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 22px; font-weight: 550; color: var(--muted); }
+        .stats-grid strong { display: block; font-size: 38px; line-height: 1.25; color: var(--text); margin-top: 8px; font-variant-numeric: tabular-nums; }
+        .stats-grid > div:nth-child(2) strong { color: var(--green); }
+        .priority-stats { display: grid; grid-template-columns: repeat(5,minmax(0,1fr)); gap: 10px; margin-top: 14px; }
+        .priority-stats span { display: block; border: 1px solid var(--border); background: #f8fafc; padding: 14px; border-radius: 8px; color: var(--muted); }
+        .priority-stats strong { display: block; font-size: 25px; color: var(--text); margin-top: 4px; }
+        .two-columns { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 16px; align-items: start; }
+        .two-columns > .panel { height: 100%; margin-bottom: 0; }
+        .stack { display: grid; gap: 12px; }
+        .record-list { margin: 12px 0 0; padding: 0; list-style: none; }
+        .record-list > li { display: flex; justify-content: space-between; gap: 10px; align-items: center; padding: 10px 0; border-bottom: 1px solid #e8edf4; overflow-wrap: anywhere; }
+        .record-list > li:last-child { border-bottom: none; }
+        .record-list button { flex-shrink: 0; font-size: 12px; }
+        .record-list:empty::after { content: 'Пока нет записей'; color: var(--muted); font-size: 13px; }
+        .graph-wrap { overflow: auto; max-height: 600px; border: 1px solid var(--border); border-radius: 8px; margin: 14px 0; background: #f8fafc; }
+        #dependencyGraph { display: block; color: #6b7890; }
+        #dependencyGraph .graph-node rect { rx: 7px; stroke: #b6c4d9; }
+        #dependencyGraph .graph-node text { fill: var(--text); }
+        #dependencyGraph .graph-done rect { fill: #edf8f2; stroke: #a5cdb9; }
+        #dependencyGraph .graph-ready rect { fill: #edf3ff; stroke: #a7bee9; }
+        #dependencyGraph .graph-blocked rect { fill: #fff4f3; stroke: #e5bcb9; }
+        .legend { display: flex; flex-wrap: wrap; gap: 12px; font-size: 12px; color: var(--muted); margin-top: 10px; }
+        .legend span { display: inline-flex; gap: 6px; align-items: center; }
+        .dot { width: 9px; height: 9px; border-radius: 50%; display: inline-block; background: #78b998; }
+        .dot.ready { background: #88a6df; } .dot.blocked { background: #db9994; }
+        .recommend-list { padding-left: 22px; margin: 10px 0 0; overflow-wrap: anywhere; }
+        .recommend-list li { padding: 5px 0; }
+        .recommend-list li::marker { color: var(--muted); }
+        #recommendationTree ul { padding-left: 22px; border-left: 1px solid var(--border); margin-left: 3px; }
+        #recommendationTree ul:empty { display: none; }
+        .upload-box { padding: 20px; border: 1px dashed #b6c4d9; border-radius: 9px; background: #f8fafc; }
+        pre { white-space: pre-wrap; overflow-wrap: anywhere; padding: 14px; border-radius: 8px; background: #f4f6fa; color: #31415b; font: 12px/1.6 ui-monospace, Consolas, monospace; margin: 10px 0 0; }
+        .section-gap { margin-top: 16px; }
+        @media (max-width: 1100px) { .layout { grid-template-columns: 190px minmax(0,1fr); } .sidebar { padding: 20px 10px; } .task-actions { min-width: 155px; } }
+        @media (max-width: 800px) { .layout { display: block; } .sidebar { position: static; height: auto; padding: 14px 16px; border-right: none; border-bottom: 1px solid var(--border); } .brand { padding: 0 0 12px; } .nav-caption, .sidebar-footer { display: none; } .nav { display: flex; flex-wrap: wrap; } .nav a { padding: 8px 10px; } main { padding-top: 22px; } .two-columns { grid-template-columns: 1fr; } }
+        @media (max-width: 540px) { .page-heading { align-items: flex-start; flex-direction: column; gap: 8px; } .panel, .form-container { padding: 14px; } .table-panel { padding: 0; } .form-grid, .quick-filters { grid-template-columns: 1fr; } .stats-grid { gap: 6px; } .stats-grid > div { padding: 10px; font-size: 12px; } .stats-grid strong { font-size: 26px; } .priority-stats { grid-template-columns: repeat(2,minmax(0,1fr)); } .actions #foundCount { margin-left: 0; width: 100%; } }
+    </style>
+</head>
+<body>
+<div class="layout">
+    <aside class="sidebar">
+        <div class="brand"><span class="brand-mark"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12 4 4L19 6"/></svg></span> Task Manager</div>
+        <div class="nav-caption">Рабочее пространство</div>
+        <nav class="nav" aria-label="Разделы приложения"><a href="#tasks" data-nav="tasks" aria-current="page"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="m7 9 2 2 4-4M7 15h10"/></svg><span>Задачи</span></a>
+<a href="#stats" data-nav="stats" ><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 19V5M4 19h16M8 15v-4m5 4V7m5 8v-6"/></svg><span>Статистика</span></a>
+<a href="#tags" data-nav="tags" ><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 4h8l10 10-7 7L4 11z"/><circle cx="7.5" cy="7.5" r="1"/></svg><span>Теги</span></a>
+<a href="#graph" data-nav="graph" ><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="8" width="6" height="6" rx="1"/><rect x="16" y="2" width="6" height="6" rx="1"/><rect x="16" y="16" width="6" height="6" rx="1"/><path d="M8 11h4m0 0V5h4m-4 6v8h4"/></svg><span>Зависимости</span></a>
+<a href="#recommendations" data-nav="recommendations" ><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3h10v18H7zM10 8h4m-4 4h4m-4 4h4"/></svg><span>Рекомендации</span></a>
+<a href="#import" data-nav="import" ><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 16V4m-5 5 5-5 5 5M4 15v5h16v-5"/></svg><span>Импорт</span></a></nav>
+        <div class="sidebar-footer">Менеджер задач<br>Локальная версия проекта</div>
+    </aside>
+    <main>
+        <!-- Задачи -->
+        <section data-page="tasks" aria-labelledby="pageTasks">
+            <header class="page-heading"><div><h1 id="pageTasks">Задачи</h1><p>Создавайте задачи, управляйте сроками и приоритетами.</p></div><button type="button" class="btn-secondary" onclick="loadTasks()">Обновить</button></header>
+            <div class="form-container">
+                <h3 id="formHeading">Добавить задачу</h3>
+                <div class="form-grid">
+                    <label>Название задачи<input type="text" id="name" placeholder="Что нужно сделать?" required></label>
+                    <label>Приоритет (1–5)<input type="number" id="priority" placeholder="1 — высокий" min="1" max="5" required></label>
+                    <label>Дедлайн<input type="date" id="deadline"></label>
+                </div>
+                <div class="actions"><button class="btn-primary" id="saveButton" type="button" onclick="saveTask()">Добавить</button><button id="cancelButton" type="button" onclick="resetForm()" hidden>Отмена</button></div>
+            </div>
+            <form class="panel" id="filterForm" onsubmit="event.preventDefault(); loadTasks();">
+                <h3>Поиск и фильтрация</h3>
+                <div class="filter-grid quick-filters"><label>Название <input id="filterQuery" placeholder="Поиск по названию" type="search"/></label><label>Статус
+                <select id="filterStatus">
+<option value="">Все</option>
+<option value="true">Выполненные</option>
+<option value="false">Не выполненные</option>
+</select>
+</label><label>Приоритет
+                <select id="filterPriority">
+<option value="">Все</option>
+<option value="1">1</option><option value="2">2</option>
+<option value="3">3</option><option value="4">4</option>
+<option value="5">5</option>
+</select>
+</label></div>
+                <details>
+                    <summary>Дополнительные фильтры и алгоритмы</summary>
+                    <div class="filter-grid"><label>Способ поиска
+                <select id="searchMode"><option value="linear">Линейный (подстрока)</option><option value="binary">Бинарный (подстрока)</option></select>
+</label><label>Теги (все выбранные, Ctrl для выбора) <select id="filterTag" multiple=""></select></label><label>Срок с <input id="filterFrom" type="date"/></label><label>Срок по <input id="filterTo" type="date"/></label><label class="check-label"><input id="filterNoDeadline" onchange="updateDateFilters()" type="checkbox"/> Без дедлайна</label></div>
+                    <div class="filter-grid"><label>Сортировка <select id="sortField"><option value="">Нет</option><option value="name">Название</option><option value="priority">Приоритет</option><option value="deadline">Дедлайн</option></select></label><label>Алгоритм <select id="sortAlgorithm"><option value="quick">QuickSort</option><option value="insertion">InsertionSort</option><option value="merge">MergeSort</option></select></label><label>Порядок <select id="sortDirection"><option value="asc">По возрастанию</option><option value="desc">По убыванию</option></select></label><label>Топ-N (невыполненные) <input id="topCount" max="2147483647" min="1" placeholder="Все задачи" type="number"/></label><label>Метод топ-N <select id="topMethod"><option value="sort">Полная сортировка</option><option value="bst">BST</option></select></label></div>
+                </details>
+                <div class="actions"><button class="btn-primary" type="submit">Найти</button><button type="button" onclick="resetFilters()">Сбросить</button><span id="foundCount" role="status"></span></div>
+            </form>
+            <section class="panel table-panel" aria-labelledby="taskListHeading">
+                <div class="table-heading"><h3 id="taskListHeading">Список задач</h3><span class="hint">1 — высший приоритет</span></div>
+                <div class="table-wrap" tabindex="0" role="region" aria-label="Таблица задач"><table>
+<thead>
+<tr>
+<th>ID</th>
+<th>Название</th>
+<th>Приоритет</th>
+<th>Срок</th>
+<th>Статус</th>
+<th>Теги</th>
+<th>Действия</th>
+</tr>
+</thead>
+<tbody id="taskTableBody"></tbody>
+</table></div>
+            </section>
+        </section>
+        <!-- Статистика -->
+        <section data-page="stats" aria-labelledby="pageStats" hidden>
+            <header class="page-heading"><div><h1 id="pageStats">Статистика</h1><p>Показатели по всем задачам, независимо от фильтров.</p></div><button type="button" onclick="loadTasks()">Обновить</button></header>
+            <div class="stats-grid">
+<div>Всего <strong id="statTotal">—</strong></div>
+<div>Выполнено <strong id="statDone">—</strong></div>
+<div>Не выполнено <strong id="statUndone">—</strong></div>
+</div>
+            <section class="panel"><h3>Распределение по приоритетам</h3><p class="hint">Приоритет 1 — высший, 5 — низший.</p><div class="priority-stats"><span>Приоритет 1<strong id="statP1">—</strong></span><span>Приоритет 2<strong id="statP2">—</strong></span><span>Приоритет 3<strong id="statP3">—</strong></span><span>Приоритет 4<strong id="statP4">—</strong></span><span>Приоритет 5<strong id="statP5">—</strong></span></div></section>
+        </section>
+        <!-- Теги -->
+        <section data-page="tags" aria-labelledby="pageTags" hidden>
+            <header class="page-heading"><div><h1 id="pageTags">Теги</h1><p>Группируйте задачи и используйте теги в фильтрах.</p></div></header>
+            <div class="two-columns">
+                <section class="panel"><h3>Создать тег</h3><label>Название<input type="text" id="tagName" maxlength="200" placeholder="Например, Учёба"></label><div class="actions"><button class="btn-primary" type="button" onclick="createTag()">Создать тег</button></div><ul id="tagList" class="record-list"></ul></section>
+                <section class="panel"><h3>Теги задачи</h3><div class="stack"><label>ID задачи<input type="number" id="tagTaskId" min="1" placeholder="ID из списка задач"></label><label>Тег<select id="assignTag"></select></label></div><div class="actions"><button class="btn-primary" type="button" onclick="changeTaskTag('POST')">Присвоить тег</button><button type="button" onclick="changeTaskTag('DELETE')">Снять тег</button></div></section>
+            </div>
+        </section>
+        <!-- Граф -->
+        <section data-page="graph" aria-labelledby="pageGraph" hidden>
+            <header class="page-heading"><div><h1 id="pageGraph">Зависимости</h1><p>Связывайте задачи и проверяйте порядок их выполнения.</p></div><button type="button" onclick="loadTasks()">Обновить</button></header>
+            <section class="panel"><h3>Добавить зависимость</h3><p class="hint">Задача A зависит от B: сначала необходимо выполнить B.</p><div class="filter-grid section-gap"><label>ID задачи<input type="number" id="depTask" min="1" placeholder="Зависимая задача"></label><label>ID предшественника<input type="number" id="depBefore" min="1" placeholder="Выполнить раньше"></label></div><div class="actions"><button class="btn-primary" type="button" onclick="changeDependency('POST')">Добавить зависимость</button></div><ul id="dependencyList" class="record-list"></ul></section>
+            <section class="panel"><h3>Граф зависимостей</h3><p class="hint">Стрелка направлена от предшественника к зависимой задаче.</p><div class="legend"><span><i class="dot"></i>Выполнена</span><span><i class="dot ready"></i>Доступна</span><span><i class="dot blocked"></i>Заблокирована</span></div><div class="graph-wrap" tabindex="0" role="region" aria-label="Область графа"><svg id="dependencyGraph" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Граф зависимостей"></svg></div><p class="hint" id="graphMessage" role="status"></p></section>
+        </section>
+        <!-- Рекомендации -->
+        <section data-page="recommendations" aria-labelledby="pageRecommendations" hidden>
+            <header class="page-heading"><div><h1 id="pageRecommendations">Рекомендации</h1><p>Порядок выполнения с учётом зависимостей и приоритетов.</p></div><button type="button" onclick="loadTasks()">Обновить</button></header>
+            <div class="two-columns"><section class="panel"><h3 class="state-done">Можно выполнить сейчас</h3><ul id="readyList" class="recommend-list"></ul></section><section class="panel"><h3 class="state-blocked">Заблокированные задачи</h3><ul id="blockedList" class="recommend-list"></ul></section></div>
+            <section class="panel section-gap"><h3>Рекомендуемый порядок невыполненных задач</h3><ol id="recommendationList" class="recommend-list"></ol></section>
+            <section class="panel"><h3>Дерево рекомендаций</h3><p class="hint">Корни — доступные задачи. Для каждой заблокированной задачи в дереве показан последний невыполненный предшественник в рекомендованном порядке; остальные предшественники перечислены рядом.</p><ul id="recommendationTree" class="recommend-list"></ul></section>
+        </section>
+        <!-- Импорт -->
+        <section data-page="import" aria-labelledby="pageImport" hidden>
+            <header class="page-heading"><div><h1 id="pageImport">Импорт</h1><p>Загрузите задачи из CSV или JSON.</p></div></header>
+            <section class="panel"><h3>Загрузить файл</h3><div class="upload-box"><label>Файл CSV или JSON<input type="file" id="importFile" accept=".csv,.json"></label><div class="actions"><button class="btn-primary" id="importButton" type="button" onclick="importTasks()">Загрузить</button></div></div><p class="hint section-gap">Кодировка UTF-8. Название и приоритет обязательны; ID назначаются сервером. При ошибке весь импорт отменяется.</p></section>
+            <div class="two-columns"><section class="panel"><h3>Пример CSV</h3><p class="hint">Списки тегов и зависимостей разделяются символом ;</p><pre>id,name,priority,status,deadline,tags,dependsOn
+10,Сервер,1,false,,Проект,
+20,Тесты,2,false,,Проект,10</pre></section><section class="panel"><h3>Пример JSON</h3><p class="hint">tags и dependsOn — массивы.</p><pre>[
+  {"id": 10, "name": "Сервер", "priority": 1,
+   "tags": ["Проект"]},
+  {"name": "Тесты", "priority": 2,
+   "dependsOn": [10]}
+]</pre></section></div>
+        </section>
+    </main>
+</div>
+<script>
+        // Отображение ошибок сервера
+        async function showError(response) {
+            const messages = {
+                'Invalid parameters': 'Некорректные или повторяющиеся параметры запроса',
+                'Unsupported media type': 'Неподдерживаемый формат запроса',
+                'Bad request': 'Некорректный HTTP-запрос',
+                'Request body too large': 'Слишком большой запрос',
+                'Request headers too large': 'Слишком большие заголовки запроса',
+                'Unsupported expectation': 'Неподдерживаемый заголовок Expect',
+                'Invalid name': 'Некорректное название задачи',
+                'Invalid priority': 'Приоритет должен быть от 1 до 5',
+                'Invalid deadline': 'Некорректная дата',
+                'Invalid ID': 'Некорректный идентификатор',
+                'Invalid status': 'Некорректный статус задачи',
+                'Invalid query': 'Некорректная строка поиска (до 200 байтов UTF-8)',
+                'Invalid deadline range': 'Некорректный диапазон дат',
+                'Task not found': 'Задача не найдена',
+                'Task limit reached': 'Достигнут лимит задач',
+                'Invalid import file': 'Некорректный файл импорта. Проверьте формат и поля всех задач.',
+                'Task blocked': 'Сначала выполните все предшествующие задачи',
+                'Completed dependent task': 'Сначала отмените выполнение зависимых задач',
+                'Completed task dependency': 'Нельзя добавить невыполненную зависимость к выполненной задаче',
+                'Dependency cycle': 'Зависимость создаёт цикл',
+                'Dependency exists': 'Такая зависимость уже существует',
+                'Dependency not found': 'Зависимость не найдена',
+                'Dependency limit reached': 'Достигнут лимит зависимостей',
+                'Invalid tag name': 'Некорректное название тега',
+                'Tag exists': 'Тег уже существует',
+                'Tag not found': 'Тег не найден',
+                'Tag limit reached': 'Достигнут лимит тегов',
+                'Task tag exists': 'У задачи уже есть этот тег',
+                'Task tag not found': 'У задачи нет этого тега',
+                'Task tag limit reached': 'Достигнут лимит связей с тегами'
+            };
+
+            try {
+                const data = await response.json();
+
+                const message = messages[data.error] || 'Ошибка сервера: ' + response.status;
+                alert(message + (data.record ? ' Запись №' + data.record : ''));
+            }
+            catch {
+                alert('Ошибка сервера: ' + response.status);
+            }
+        }
+
+        function updateDateFilters() {
+            const disabled = document.getElementById('filterNoDeadline').checked;
+            document.getElementById('filterFrom').disabled = disabled;
+            document.getElementById('filterTo').disabled = disabled;
+        }
+
+        function resetFilters() {
+            document.getElementById('filterForm').reset();
+            updateDateFilters();
+            loadTasks();
+        }
+
+        function getFilterQuery() {
+            const params = new URLSearchParams();
+            const fields = {
+                q: 'filterQuery', status: 'filterStatus', priority: 'filterPriority',
+                searchMode: 'searchMode', sort: 'sortField', algorithm: 'sortAlgorithm',
+                direction: 'sortDirection', top: 'topCount', topMethod: 'topMethod'
+            };
+            for (const key of Object.keys(fields)) {
+                const value = document.getElementById(fields[key]).value.trim();
+                if (value) params.set(key, value);
+            }
+            const tags = Array.from(document.getElementById('filterTag').selectedOptions, option => option.value).filter(Boolean);
+            if (tags.length) params.set('tagId', tags.join(','));
+            if (document.getElementById('filterNoDeadline').checked) {
+                params.set('deadline', 'none');
+            } else {
+                const from = document.getElementById('filterFrom').value;
+                const to = document.getElementById('filterTo').value;
+                if (from && to && from > to) throw new Error('Invalid deadline range');
+                if (from) params.set('deadlineFrom', from);
+                if (to) params.set('deadlineTo', to);
+            }
+            return params.toString();
+        }
+
+        function renderStats(stats) {
+            document.getElementById('statTotal').textContent = stats.total;
+            document.getElementById('statDone').textContent = stats.done;
+            document.getElementById('statUndone').textContent = stats.undone;
+            for (let i = 1; i <= 5; i++) {
+                document.getElementById('statP' + i).textContent = stats.byPriority[i];
+            }
+        }
+
+        let loadVersion = 0;
+
+        // Обновляем таблицу и общую статистику после каждой операции.
+        async function loadTasks() {
+            const version = ++loadVersion;
+            try {
+                const query = getFilterQuery();
+                const url = '/api/tasks' + (query ? '?' + query : '');
+                const [response, statsResponse, tagsResponse, linksResponse, graphResponse] = await Promise.all([
+                    fetch(url), fetch('/api/tasks/stats'), fetch('/api/tags'), fetch('/api/task-tags'), fetch('/api/graph')
+                ]);
+                if (version !== loadVersion) return;
+
+                const failed = [response, statsResponse, tagsResponse, linksResponse, graphResponse].find(r => !r.ok);
+                if (failed) {
+                    await showError(failed);
+                    return;
+                }
+
+                const [tasks, stats, tags, links, graph] = await Promise.all([
+                    response.json(), statsResponse.json(), tagsResponse.json(), linksResponse.json(), graphResponse.json()
+                ]);
+                if (version !== loadVersion) return;
+                renderStats(stats);
+                renderTags(tags);
+                const names = new Map(tags.map(tag => [tag.id, tag.name]));
+                const tagsByTask = new Map();
+                for (const link of links) {
+                    if (!tagsByTask.has(link.taskId)) tagsByTask.set(link.taskId, []);
+                    if (names.has(link.tagId)) tagsByTask.get(link.taskId).push(names.get(link.tagId));
+                }
+                renderGraphData(graph);
+                const graphNodes = new Map(graph.nodes.map(node => [node.task.id, node]));
+                const completedDependents = new Set(graph.edges.filter(edge => graphNodes.get(edge.taskId)?.task.status).map(edge => edge.dependsOnId));
+                const now = new Date();
+                const today = now.getFullYear() + '-' + String(now.getMonth() + 1).padStart(2, '0') + '-' + String(now.getDate()).padStart(2, '0');
+                document.getElementById('foundCount').textContent = 'Найдено: ' + tasks.length;
+                const tbody = document.getElementById('taskTableBody');
+
+                tbody.innerHTML = '';
+
+                if (tasks.length === 0) {
+                    tbody.innerHTML = '<tr><td colspan="7" style="text-align:center;">Нет задач</td></tr>';
+                    return;
+                }
+
+                tasks.forEach(task => {
+                    const tr = document.createElement('tr');
+
+                    const node = graphNodes.get(task.id);
+                    const blocked = node?.state === 'blocked';
+                    const overdue = !task.status && task.deadline && task.deadline < today;
+                    const values = [
+                        task.id,
+                        task.name,
+                        task.priority,
+                        (task.deadline || 'Не указан') + (overdue ? ' (просрочена)' : ''),
+                        task.status ? 'Выполнена' : blocked ? 'Заблокирована: #' + node.blockers.join(', #') : 'Не выполнена',
+                        (tagsByTask.get(task.id) || []).join(', ') || '—'
+                    ];
+
+                    for (const [index, value] of values.entries()) {
+                        const cell = document.createElement('td');
+                        cell.textContent = value;
+                        if (index === 2) cell.className = 'priority-cell p' + task.priority;
+                        if (index === 3 && overdue) cell.className = 'overdue';
+                        if (index === 4) cell.className = task.status ? 'state-done' : blocked ? 'state-blocked' : 'state-open';
+                        tr.appendChild(cell);
+                    }
+
+                    const btn = document.createElement('button');
+                    btn.className = 'btn-del';
+                    btn.textContent = 'Удалить';
+                    btn.onclick = () => deleteTask(task.id);
+
+                    const cellAction = document.createElement('td');
+                    cellAction.className = 'task-actions';
+                    const edit = document.createElement('button');
+                    edit.textContent = 'Редактировать';
+                    edit.className = 'btn-secondary';
+                    edit.onclick = () => editTask(task);
+                    const toggle = document.createElement('button');
+                    toggle.className = 'btn-toggle';
+                    toggle.textContent = task.status ? 'Вернуть' : blocked ? 'Заблокирована' : 'Выполнить';
+                    toggle.disabled = task.status ? completedDependents.has(task.id) : blocked || !node;
+                    if (toggle.disabled) toggle.title = task.status ? 'Есть выполненные зависимые задачи' : 'Сначала выполните предшественников';
+                    toggle.onclick = () => changeStatus(task.id, !task.status);
+                    cellAction.appendChild(edit);
+                    cellAction.appendChild(toggle);
+                    cellAction.appendChild(btn);
+                    tr.appendChild(cellAction);
+
+                    tbody.appendChild(tr);
+                });
+            }
+            catch (error) {
+                if (version !== loadVersion) return;
+                console.error(error);
+                alert(error.message === 'Invalid deadline range' ?
+                    'Начало диапазона должно быть не позже конца' : 'Не удалось загрузить задачи');
+            }
+        }
+
+        let editingId = null;
+
+        function resetForm() {
+            editingId = null;
+            document.getElementById('name').value = '';
+            document.getElementById('priority').value = '';
+            document.getElementById('deadline').value = '';
+            document.getElementById('formHeading').textContent = 'Добавить задачу';
+            document.getElementById('saveButton').textContent = 'Добавить';
+            document.getElementById('cancelButton').hidden = true;
+        }
+
+        function editTask(task) {
+            editingId = task.id;
+            document.getElementById('name').value = task.name;
+            document.getElementById('priority').value = task.priority;
+            document.getElementById('deadline').value = task.deadline || '';
+            document.getElementById('formHeading').textContent = 'Редактировать задачу #' + task.id;
+            document.getElementById('saveButton').textContent = 'Сохранить';
+            document.getElementById('cancelButton').hidden = false;
+            document.getElementById('name').focus();
+            document.getElementById('formHeading').scrollIntoView({block: 'nearest'});
+        }
+
+        // Одна форма для создания и редактирования.
+        async function saveTask() {
+            const name = document.getElementById('name').value;
+            const priority = document.getElementById('priority').value;
+            const deadline = document.getElementById('deadline').value;
+
+            if (!name || !priority) {
+                alert('Заполните название и приоритет');
+                return;
+            }
+
+            const id = editingId;
+            const formData = new URLSearchParams({ name, priority, deadline });
+            const url = id === null ? '/api/tasks' : '/api/tasks/' + id;
+            const button = document.getElementById('saveButton');
+            button.disabled = true;
+            try {
+                const response = await fetch(url, {
+                    method: id === null ? 'POST' : 'PUT',
+                    headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+                    body: formData
+                });
+                if (response.ok) {
+                    if (editingId === id) resetForm();
+                    await loadTasks();
+                } else {
+                    await showError(response);
+                }
+            } catch (error) {
+                console.error(error);
+                alert('Не удалось сохранить задачу');
+            } finally {
+                button.disabled = false;
+            }
+        }
+
+        async function changeStatus(id, status) {
+            try {
+                const response = await fetch('/api/tasks/' + id + '/status', {
+                    method: 'PATCH',
+                    headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+                    body: new URLSearchParams({ status: String(status) })
+                });
+                if (response.ok) await loadTasks();
+                else await showError(response);
+            } catch (error) {
+                console.error(error);
+                alert('Не удалось изменить статус');
+            }
+        }
+
+        // Удаление задачи
+        async function deleteTask(id) {
+            if (!confirm('Удалить задачу? Все её зависимости и связи с тегами также будут удалены.')) return;
+
+            try {
+                const response = await fetch('/api/tasks/' + id, {
+                    method: 'DELETE'
+                });
+
+                if (response.ok) {
+                    if (editingId === id) resetForm();
+                    await loadTasks();
+                }
+                else {
+                    await showError(response);
+                }
+            }
+            catch (error) {
+                console.error(error);
+                alert('Не удалось удалить задачу');
+            }
+        }
+
+        async function importTasks() {
+            const file = document.getElementById('importFile').files[0];
+            if (!file) { alert('Выберите файл'); return; }
+            const ext = file.name.toLowerCase().split('.').pop();
+            if (ext !== 'csv' && ext !== 'json') { alert('Выберите CSV или JSON'); return; }
+            if (file.size > 10485760) { alert('Файл слишком большой'); return; }
+            const button = document.getElementById('importButton');
+            button.disabled = true;
+            try {
+                const response = await fetch('/api/tasks/import', {
+                    method: 'POST', headers: {'Content-Type': ext === 'csv' ? 'text/csv' : 'application/json'},
+                    body: await file.arrayBuffer()
+                });
+                if (!response.ok) { await showError(response); return; }
+                const data = await response.json();
+                document.getElementById('importFile').value = '';
+                alert('Импортировано задач: ' + data.imported);
+                await loadTasks();
+            } catch (error) { console.error(error); alert('Не удалось импортировать файл'); }
+            finally { button.disabled = false; }
+        }
+        function renderTags(tags) {
+            for (const id of ['filterTag', 'assignTag']) {
+                const select = document.getElementById(id);
+                const previous = Array.from(select.selectedOptions, option => option.value);
+                select.textContent = '';
+                for (const tag of tags) {
+                    const option = document.createElement('option');
+                    option.value = String(tag.id); option.textContent = tag.name;
+                    select.appendChild(option);
+                }
+                for (const option of select.options) option.selected = previous.includes(option.value);
+                if (id === 'assignTag' && !select.value && select.options.length) select.selectedIndex = 0;
+            }
+            const list = document.getElementById('tagList'); list.textContent = '';
+            for (const tag of tags) {
+                const li = document.createElement('li');
+                li.textContent = '#' + tag.id + ' ' + tag.name + ' ';
+                const button = document.createElement('button');
+                button.textContent = 'Удалить тег'; button.className = 'btn-del';
+                button.onclick = () => deleteTag(tag.id);
+                li.appendChild(button); list.appendChild(li);
+            }
+        }
+        async function tagRequest(url, method, params) {
+            try {
+                const response = await fetch(url, {method,
+                    headers: {'Content-Type': 'application/x-www-form-urlencoded'},
+                    body: new URLSearchParams(params)});
+                if (!response.ok) { await showError(response); return false; }
+                return true;
+            } catch (error) { console.error(error); alert('Не удалось изменить теги'); return false; }
+        }
+        async function createTag() {
+            const input = document.getElementById('tagName');
+            if (await tagRequest('/api/tags', 'POST', {name: input.value})) {
+                input.value = ''; await loadTasks();
+            }
+        }
+        async function deleteTag(tagId) {
+            if (!confirm('Удалить тег у всех задач?')) return;
+            if (await tagRequest('/api/tags', 'DELETE', {tagId})) {
+                for (const option of document.getElementById('filterTag').options)
+                    if (option.value === String(tagId)) option.selected = false;
+                await loadTasks();
+            }
+        }
+        async function changeTaskTag(method) {
+            const taskId = document.getElementById('tagTaskId').value;
+            const tagId = document.getElementById('assignTag').value;
+            if (!taskId || !tagId) { alert('Введите ID задачи и выберите тег'); return; }
+            if (await tagRequest('/api/task-tags', method, {taskId, tagId})) await loadTasks();
+        }
+
+        const stateNames = {done: 'Выполнена', ready: 'Доступна', blocked: 'Заблокирована'};
+        function svgElement(name, attrs = {}, text = '') {
+            const element = document.createElementNS('http://www.w3.org/2000/svg', name);
+            for (const [key, value] of Object.entries(attrs)) element.setAttribute(key, value);
+            if (text) element.textContent = text;
+            return element;
+        }
+        // Уровни рассчитаны сервером; JS только размещает вершины и рисует рёбра.
+        function drawGraph(graph) {
+            const svg = document.getElementById('dependencyGraph'); svg.textContent = '';
+            const positions = new Map(), rows = new Map();
+            let width = 300, height = 100;
+            for (const node of graph.nodes) {
+                const row = rows.get(node.level) || 0;
+                rows.set(node.level, row + 1);
+                const x = 20 + node.level * 260, y = 20 + row * 100;
+                positions.set(node.task.id, {x, y});
+                width = Math.max(width, x + 240); height = Math.max(height, y + 100);
+            }
+            svg.setAttribute('width', width); svg.setAttribute('height', height);
+            svg.setAttribute('viewBox', `0 0 ${width} ${height}`);
+            const defs = svgElement('defs');
+            const marker = svgElement('marker', {id:'dependencyArrow', markerWidth:8, markerHeight:8,
+                refX:7, refY:4, orient:'auto'});
+            marker.appendChild(svgElement('path', {d:'M0 0 L8 4 L0 8 Z', fill:'currentColor'}));
+            defs.appendChild(marker); svg.appendChild(defs);
+            for (const edge of graph.edges) {
+                const a = positions.get(edge.dependsOnId), b = positions.get(edge.taskId);
+                if (!a || !b) continue;
+                svg.appendChild(svgElement('line', {x1:a.x+210, y1:a.y+32, x2:b.x, y2:b.y+32,
+                    stroke:'currentColor', 'marker-end':'url(#dependencyArrow)'}));
+            }
+            for (const node of graph.nodes) {
+                const {x,y} = positions.get(node.task.id), task = node.task;
+                const group = svgElement('g', {class: 'graph-node graph-' + node.state});
+                group.appendChild(svgElement('title', {}, '#' + task.id + ' ' + task.name + ' — ' + stateNames[node.state]));
+                group.appendChild(svgElement('rect', {x,y,width:210,height:64,fill:'white',stroke:'black'}));
+                group.appendChild(svgElement('text', {x:x+8,y:y+17,'font-size':13,fill:'black'}, '#' + task.id + ' | Приоритет ' + task.priority));
+                const chars = Array.from(task.name);
+                const name = chars.length > 23 ? chars.slice(0,22).join('') + '…' : task.name;
+                group.appendChild(svgElement('text', {x:x+8,y:y+35,'font-size':13,fill:'black'}, name));
+                group.appendChild(svgElement('text', {x:x+8,y:y+53,'font-size':12,fill:'black'}, stateNames[node.state]));
+                svg.appendChild(group);
+            }
+            document.getElementById('graphMessage').textContent = graph.nodes.length ?
+                'Вершин: ' + graph.nodes.length + ', связей: ' + graph.edges.length : 'Нет задач';
+        }
+        function renderRecommendations(graph) {
+            const nodes = new Map(graph.nodes.map(node => [node.task.id, node]));
+            const ready = document.getElementById('readyList'), blocked = document.getElementById('blockedList');
+            const order = document.getElementById('recommendationList'), tree = document.getElementById('recommendationTree');
+            for (const list of [ready, blocked, order, tree]) list.textContent = '';
+            const branches = new Map();
+            function label(node) {
+                return '#' + node.task.id + ' ' + node.task.name + ' (приоритет ' + node.task.priority + ')';
+            }
+            function item(list, text) {
+                const li = document.createElement('li'); li.textContent = text; list.appendChild(li); return li;
+            }
+            for (const id of graph.order) {
+                const node = nodes.get(id);
+                if (!node) continue;
+                const blockers = node.blockers.map(id => '#' + id + ' ' + (nodes.get(id)?.task.name || '')).join(', ');
+                item(order, label(node));
+                if (node.state === 'ready') item(ready, label(node));
+                else if (node.state === 'blocked') item(blocked, label(node) + ' — ожидает: ' + blockers);
+                const parent = branches.get(node.parentId);
+                const li = item(parent || tree, label(node) + (blockers ? ' — ожидает: ' + blockers : ''));
+                const children = document.createElement('ul'); li.appendChild(children); branches.set(id, children);
+            }
+            for (const list of [ready, blocked, order, tree]) if (!list.children.length) item(list, 'Нет задач');
+        }
+        function renderGraphData(graph) {
+            const list = document.getElementById('dependencyList'); list.textContent = '';
+            for (const edge of graph.edges) {
+                const li = document.createElement('li');
+                li.textContent = '#' + edge.taskId + ' зависит от #' + edge.dependsOnId + ' ';
+                const button = document.createElement('button'); button.textContent = 'Удалить связь'; button.className = 'btn-del';
+                button.onclick = () => changeDependency('DELETE', edge.taskId, edge.dependsOnId);
+                li.appendChild(button); list.appendChild(li);
+            }
+            drawGraph(graph);
+            renderRecommendations(graph);
+        }
+        async function changeDependency(method, taskId, dependsOnId) {
+            taskId = taskId ?? document.getElementById('depTask').value;
+            dependsOnId = dependsOnId ?? document.getElementById('depBefore').value;
+            if (!taskId || !dependsOnId) { alert('Введите оба ID'); return; }
+            try {
+                const response = await fetch('/api/dependencies', {method,
+                    headers: {'Content-Type': 'application/x-www-form-urlencoded'},
+                    body: new URLSearchParams({taskId, dependsOnId})});
+                if (!response.ok) { await showError(response); return; }
+                await loadTasks();
+            } catch (error) { console.error(error); alert('Не удалось изменить зависимость'); }
+        }
+        // Загрузка задач при открытии страницы
+        // Вкладки на одной странице: серверные маршруты остаются прежними.
+        const pages = Array.from(document.querySelectorAll('[data-page]'));
+        const navLinks = Array.from(document.querySelectorAll('[data-nav]'));
+        function showPage() {
+            const requested = location.hash.slice(1);
+            const page = pages.find(item => item.dataset.page === requested) || pages[0];
+            for (const item of pages) item.hidden = item !== page;
+            for (const link of navLinks) {
+                if (link.dataset.nav === page.dataset.page) link.setAttribute('aria-current', 'page');
+                else link.removeAttribute('aria-current');
+            }
+            document.title = page.querySelector('h1').textContent + ' — Task Manager';
+            window.scrollTo(0, 0);
+        }
+        window.addEventListener('hashchange', showPage);
+        showPage();
+        window.onload = loadTasks;
+        </script>
+</body>
+</html>
