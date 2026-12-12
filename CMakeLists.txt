@@ -9,8 +9,15 @@ set(CMAKE_CXX_EXTENSIONS OFF)
 find_package(PostgreSQL REQUIRED) # Поиск библиотек и заголовочных файлов для PostgreSQL (libpq), REQUIRED - обязательная зависимость
 
 add_library(task_storage STATIC
+    backend/src/validation.cpp
+    backend/src/algorithms/sort/Addition.cpp
     backend/src/storage/postgres_connection.cpp
     backend/src/storage/task_repository.cpp
+    backend/src/storage/user_repository.cpp
+    backend/src/storage/team_repository.cpp
+    backend/src/storage/tag_repository.cpp
+    backend/src/storage/dependency_repository.cpp
+    backend/src/storage/import_repository.cpp
 )
 target_include_directories(task_storage PUBLIC backend/src/storage)
 target_link_libraries(task_storage PUBLIC PostgreSQL::PostgreSQL)

@@ -35,6 +35,64 @@ QueryResult query(PGconn& connection, const char* sql, int parameterCount,
     return result;
 }
 
+void executeCommand(PGconn& connection, const char* sql, int parameterCount = 0,
+                    const char* const* parameters = nullptr)
+{
+    QueryResult result = executeQuery(connection, sql, parameterCount, parameters);
+    if (PQresultStatus(result.get()) != PGRES_COMMAND_OK)
+    {
+        throw std::runtime_error(PQresultErrorMessage(result.get()));
+    }
+}
+
+class TaskTransaction
+{
+public:
+    explicit TaskTransaction(PGconn& connection) : connection(connection)
+    {
+        const PGTransactionStatusType status = PQtransactionStatus(&connection);
+        if (status != PQTRANS_IDLE && status != PQTRANS_INTRANS)
+        {
+            throw std::runtime_error("Cannot start task operation in the current transaction state.");
+        }
+        nested = (status == PQTRANS_INTRANS);
+        executeCommand(connection, nested ? "SAVEPOINT task_repository_operation" : "BEGIN");
+    }
+
+    TaskTransaction(const TaskTransaction&) = delete;
+    TaskTransaction& operator=(const TaskTransaction&) = delete;
+
+    ~TaskTransaction()
+    {
+        if (!finished)
+        {
+            const char* rollback = nested
+                ? "ROLLBACK TO SAVEPOINT task_repository_operation; RELEASE SAVEPOINT task_repository_operation"
+                : "ROLLBACK";
+            PQclear(PQexec(&connection, rollback));
+        }
+    }
+
+    void finish()
+    {
+        executeCommand(connection, nested ? "RELEASE SAVEPOINT task_repository_operation" : "COMMIT");
+        finished = true;
+    }
+
+private:
+    PGconn& connection;
+    bool nested = false;
+    bool finished = false;
+};
+
+// Берём одну блокировку до чтения графа и до блокировок отдельных задач
+// При добавлении или удалении зависимостей нужно брать эту же блокировку первой
+// При изменении членства в команде тоже берём её до блокировки пользователя или задачи
+void lockTaskGraph(PGconn& connection)
+{
+    query(connection, "SELECT pg_advisory_xact_lock(304, 1)", 0, nullptr);
+}
+
 // Преобразование текстового числа из выбранной строки результата
 int readInt(const PGresult* result, int row, int column)
 {
@@ -167,21 +225,36 @@ DeleteResult deleteTask(PGconn& connection, int id, int scopeId, const char* con
     const std::string idText = std::to_string(id);
     const std::string scopeText = std::to_string(scopeId);
     const char* parameters[] = {idText.c_str(), scopeText.c_str()};
-    std::string sql = "DELETE FROM public.tasks WHERE id = $1 AND ";
-    sql += condition;
-    sql += " RETURNING id";
+    TaskTransaction transaction(connection);
+    lockTaskGraph(connection);
 
-    QueryResult result = executeQuery(connection, sql.c_str(), 2, parameters);
+    // Проверяем область и блокируем строку до удаления связей
+    std::string lockSql = "SELECT id FROM public.tasks WHERE id = $1 AND ";
+    lockSql += condition;
+    lockSql += " FOR UPDATE";
+    QueryResult locked = query(connection, lockSql.c_str(), 2, parameters);
+    if (PQntuples(locked.get()) == 0)
+    {
+        transaction.finish();
+        return DeleteResult::NotFound;
+    }
+
+    // Связи, где задача нужна другим, снимаем явно. Остальные связи убирает каскад
+    executeCommand(connection, "DELETE FROM public.task_dependencies WHERE depends_on_id = $1",
+                   1, parameters);
+    QueryResult result = executeQuery(connection,
+        "DELETE FROM public.tasks WHERE id = $1 RETURNING id", 1, parameters);
     if (PQresultStatus(result.get()) == PGRES_TUPLES_OK)
     {
-        if (PQntuples(result.get()) == 0)
+        if (PQntuples(result.get()) != 1)
         {
-            return DeleteResult::NotFound;
+            throw std::runtime_error("Expected to delete one locked task.");
         }
+        transaction.finish();
         return DeleteResult::Deleted;
     }
 
-    // Проверяем код ошибки и имя внешнего ключа, который запретил удаление
+    // Редкий конфликт внешнего ключа откатывает и снятие связей
     const char* code = PQresultErrorField(result.get(), PG_DIAG_SQLSTATE);
     const char* constraint = PQresultErrorField(result.get(), PG_DIAG_CONSTRAINT_NAME);
     if (code && constraint &&
@@ -191,6 +264,79 @@ DeleteResult deleteTask(PGconn& connection, int id, int scopeId, const char* con
         return DeleteResult::HasDependencies;
     }
     throw std::runtime_error(PQresultErrorMessage(result.get()));
+}
+
+StatusChangeResult setTaskStatus(PGconn& connection, int id, int scopeId, bool status,
+    const char* condition)
+{
+    if (id <= 0 || scopeId <= 0)
+    {
+        throw std::invalid_argument("Task and workspace IDs must be positive.");
+    }
+
+    TaskTransaction transaction(connection);
+    QueryResult isolation = query(connection, "SHOW transaction_isolation", 0, nullptr);
+    if (std::string(PQgetvalue(isolation.get(), 0, 0)) != "read committed")
+    {
+        throw std::runtime_error("Task status changes require READ COMMITTED.");
+    }
+    lockTaskGraph(connection);
+
+    const std::string idText = std::to_string(id);
+    const std::string scopeText = std::to_string(scopeId);
+    const char* parameters[] = {idText.c_str(), scopeText.c_str(), status ? "true" : "false"};
+
+    // Проверяем область и читаем текущий статус после получения блокировки графа
+    std::string selectSql = "SELECT id, owner_id, team_id, name, priority, status, deadline "
+                            "FROM public.tasks WHERE id = $1 AND ";
+    selectSql += condition;
+    selectSql += " FOR UPDATE";
+    QueryResult selected = query(connection, selectSql.c_str(), 2, parameters);
+    if (PQntuples(selected.get()) == 0)
+    {
+        transaction.finish();
+        return {StatusResult::NotFound, std::nullopt};
+    }
+
+    StoredTask task = readTask(selected.get(), 0);
+    if (task.status == status)
+    {
+        transaction.finish();
+        return {StatusResult::Unchanged, task};
+    }
+
+    // Для выполнения ищем невыполненную зависимость, для возврата — выполненную зависимую задачу
+    const char* dependencySql;
+    if (status)
+    {
+        dependencySql = "SELECT 1 FROM public.task_dependencies d "
+                        "JOIN public.tasks t ON t.id = d.depends_on_id "
+                        "WHERE d.task_id = $1 AND t.status = FALSE LIMIT 1";
+    }
+    else
+    {
+        dependencySql = "SELECT 1 FROM public.task_dependencies d "
+                        "JOIN public.tasks t ON t.id = d.task_id "
+                        "WHERE d.depends_on_id = $1 AND t.status = TRUE LIMIT 1";
+    }
+    QueryResult dependencies = query(connection, dependencySql, 1, parameters);
+    if (PQntuples(dependencies.get()) != 0)
+    {
+        transaction.finish();
+        return {status ? StatusResult::Blocked : StatusResult::CompletedDependent, std::nullopt};
+    }
+
+    std::string sql = "UPDATE public.tasks SET status = $3 WHERE id = $1 AND ";
+    sql += condition;
+    sql += " RETURNING id, owner_id, team_id, name, priority, status, deadline";
+    QueryResult result = query(connection, sql.c_str(), 3, parameters);
+    if (PQntuples(result.get()) != 1)
+    {
+        throw std::runtime_error("Expected to update one locked task.");
+    }
+    task = readTask(result.get(), 0);
+    transaction.finish();
+    return {StatusResult::Updated, task};
 }
 
 } // namespace
@@ -297,6 +443,76 @@ DeleteResult deletePersonalTask(PGconn& connection, int id, int ownerId)
 DeleteResult deleteTeamTask(PGconn& connection, int id, int teamId)
 {
     return deleteTask(connection, id, teamId, "team_id = $2");
+}
+
+StatusChangeResult setPersonalTaskStatus(PGconn& connection, int id, int ownerId, bool status)
+{
+    return setTaskStatus(connection, id, ownerId, status, "owner_id = $2 AND team_id IS NULL");
+}
+
+StatusChangeResult setTeamTaskStatus(PGconn& connection, int id, int teamId, bool status)
+{
+    return setTaskStatus(connection, id, teamId, status, "team_id = $2");
+}
+
+// Назначение исполнителя командной задачи или снятие назначения
+AssignTaskResult assignTeamTask(PGconn& connection, int id, int teamId, int ownerId)
+{
+    if (id <= 0 || teamId <= 0 || ownerId < 0)
+    {
+        throw std::invalid_argument("Invalid task, team or owner ID.");
+    }
+
+    TaskTransaction transaction(connection);
+    QueryResult isolation = query(connection, "SHOW transaction_isolation", 0, nullptr);
+    if (std::string(PQgetvalue(isolation.get(), 0, 0)) != "read committed")
+    {
+        throw std::runtime_error("Task assignment requires READ COMMITTED.");
+    }
+    lockTaskGraph(connection);
+
+    const std::string idText = std::to_string(id);
+    const std::string teamText = std::to_string(teamId);
+    const std::string ownerText = std::to_string(ownerId);
+    const char* parameters[] = {idText.c_str(), teamText.c_str(), nullptr};
+
+    // Сначала проверяем область и блокируем найденную задачу
+    QueryResult selected = query(connection,
+        "SELECT id FROM public.tasks WHERE id = $1 AND team_id = $2 FOR UPDATE",
+        2, parameters);
+    if (PQntuples(selected.get()) == 0)
+    {
+        transaction.finish();
+        return {AssignResult::NotFound, std::nullopt};
+    }
+
+    // Исполнитель должен состоять в той же команде, членство проверяем под блокировкой
+    if (ownerId != 0)
+    {
+        const char* memberParameters[] = {ownerText.c_str(), teamText.c_str()};
+        QueryResult member = query(connection,
+            "SELECT id FROM public.users WHERE id = $1 AND team_id = $2 FOR UPDATE",
+            2, memberParameters);
+        if (PQntuples(member.get()) == 0)
+        {
+            transaction.finish();
+            return {AssignResult::NotTeamMember, std::nullopt};
+        }
+        parameters[2] = ownerText.c_str();
+    }
+
+    // Если ownerId равен нулю, в параметре остаётся nullptr и база запишет NULL
+    QueryResult result = query(connection,
+        "UPDATE public.tasks SET owner_id = $3 WHERE id = $1 AND team_id = $2 "
+        "RETURNING id, owner_id, team_id, name, priority, status, deadline",
+        3, parameters);
+    if (PQntuples(result.get()) != 1)
+    {
+        throw std::runtime_error("Expected to update one locked task.");
+    }
+    StoredTask task = readTask(result.get(), 0);
+    transaction.finish();
+    return {AssignResult::Updated, task};
 }
 
 } // namespace storage
