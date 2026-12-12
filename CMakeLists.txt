@@ -12,6 +12,7 @@ add_library(task_storage STATIC
     backend/src/storage/postgres_connection.cpp
     backend/src/storage/task_repository.cpp
     backend/src/storage/user_repository.cpp
+    backend/src/storage/team_repository.cpp
 )
 target_include_directories(task_storage PUBLIC backend/src/storage)
 target_link_libraries(task_storage PUBLIC PostgreSQL::PostgreSQL)
