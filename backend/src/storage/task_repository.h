@@ -85,4 +85,20 @@ struct StatusChangeResult
 StatusChangeResult setPersonalTaskStatus(PGconn& connection, int id, int ownerId, bool status);
 StatusChangeResult setTeamTaskStatus(PGconn& connection, int id, int teamId, bool status);
 
+enum class AssignResult
+{
+    Updated,
+    NotFound,
+    NotTeamMember
+};
+
+struct AssignTaskResult
+{
+    AssignResult result;
+    std::optional<StoredTask> task;
+};
+
+// Нулевой ownerId снимает исполнителя. Назначение выполняется в READ COMMITTED
+AssignTaskResult assignTeamTask(PGconn& connection, int id, int teamId, int ownerId);
+
 } // namespace storage

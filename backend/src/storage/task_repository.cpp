@@ -87,6 +87,7 @@ private:
 
 // Берём одну блокировку до чтения графа и до блокировок отдельных задач
 // При добавлении или удалении зависимостей нужно брать эту же блокировку первой
+// При изменении членства в команде тоже берём её до блокировки пользователя или задачи
 void lockTaskGraph(PGconn& connection)
 {
     query(connection, "SELECT pg_advisory_xact_lock(304, 1)", 0, nullptr);
@@ -452,6 +453,66 @@ StatusChangeResult setPersonalTaskStatus(PGconn& connection, int id, int ownerId
 StatusChangeResult setTeamTaskStatus(PGconn& connection, int id, int teamId, bool status)
 {
     return setTaskStatus(connection, id, teamId, status, "team_id = $2");
+}
+
+// Назначение исполнителя командной задачи или снятие назначения
+AssignTaskResult assignTeamTask(PGconn& connection, int id, int teamId, int ownerId)
+{
+    if (id <= 0 || teamId <= 0 || ownerId < 0)
+    {
+        throw std::invalid_argument("Invalid task, team or owner ID.");
+    }
+
+    TaskTransaction transaction(connection);
+    QueryResult isolation = query(connection, "SHOW transaction_isolation", 0, nullptr);
+    if (std::string(PQgetvalue(isolation.get(), 0, 0)) != "read committed")
+    {
+        throw std::runtime_error("Task assignment requires READ COMMITTED.");
+    }
+    lockTaskGraph(connection);
+
+    const std::string idText = std::to_string(id);
+    const std::string teamText = std::to_string(teamId);
+    const std::string ownerText = std::to_string(ownerId);
+    const char* parameters[] = {idText.c_str(), teamText.c_str(), nullptr};
+
+    // Сначала проверяем область и блокируем найденную задачу
+    QueryResult selected = query(connection,
+        "SELECT id FROM public.tasks WHERE id = $1 AND team_id = $2 FOR UPDATE",
+        2, parameters);
+    if (PQntuples(selected.get()) == 0)
+    {
+        transaction.finish();
+        return {AssignResult::NotFound, std::nullopt};
+    }
+
+    // Исполнитель должен состоять в той же команде, членство проверяем под блокировкой
+    if (ownerId != 0)
+    {
+        const char* memberParameters[] = {ownerText.c_str(), teamText.c_str()};
+        QueryResult member = query(connection,
+            "SELECT id FROM public.users WHERE id = $1 AND team_id = $2 FOR UPDATE",
+            2, memberParameters);
+        if (PQntuples(member.get()) == 0)
+        {
+            transaction.finish();
+            return {AssignResult::NotTeamMember, std::nullopt};
+        }
+        parameters[2] = ownerText.c_str();
+    }
+
+    // Если ownerId равен нулю, в параметре остаётся nullptr и база запишет NULL
+    QueryResult result = query(connection,
+        "UPDATE public.tasks SET owner_id = $3 WHERE id = $1 AND team_id = $2 "
+        "RETURNING id, owner_id, team_id, name, priority, status, deadline",
+        3, parameters);
+    if (PQntuples(result.get()) != 1)
+    {
+        throw std::runtime_error("Expected to update one locked task.");
+    }
+    StoredTask task = readTask(result.get(), 0);
+    transaction.finish();
+    return {AssignResult::Updated, task};
 }
 
 } // namespace storage

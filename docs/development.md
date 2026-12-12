@@ -101,6 +101,22 @@ if ($LASTEXITCODE -ne 0) { throw 'Миграция 002 не применена.'
 
 В журнале появится версия `2`. Прежнюю миграцию 001 не изменяем.
 
+### Миграция 003. Соль пароля
+
+После `001` и `002` применяем `003_password_salt.sql`, если её ещё нет в журнале.
+Существующие хеши сохраняются, у старых пользователей соль остаётся `NULL`.
+Новые пользователи через `createUser` записываются с солью и хешем по 64 символа hex
+(32 байта каждое значение, цифры и строчные буквы a–f).
+
+```powershell
+$postgresContainerId = docker compose ps -q postgres
+if ($LASTEXITCODE -ne 0 -or -not $postgresContainerId) { throw 'Сервис postgres не запущен.' }
+docker cp .\backend\migrations\003_password_salt.sql "${postgresContainerId}:/tmp/003_password_salt.sql"
+if ($LASTEXITCODE -ne 0) { throw 'Не удалось скопировать миграцию 003.' }
+docker compose exec -T postgres psql -X --set=ON_ERROR_STOP=1 -U taskmanager_admin -d taskmanager --file=/tmp/003_password_salt.sql
+if ($LASTEXITCODE -ne 0) { throw 'Миграция 003 не применена.' }
+```
+
 ### Проверка в отдельной базе
 
 Если хотим сначала попробовать миграцию отдельно, запускаем временный
@@ -130,6 +146,8 @@ try {
     if ($LASTEXITCODE -ne 0) { throw 'Ошибка тестового применения 001.' }
     docker exec $migrationTestContainer psql -X --set=ON_ERROR_STOP=1 -U migration_test -d taskmanager_migration_test --file=/tmp/migrations/002_priority_range.sql
     if ($LASTEXITCODE -ne 0) { throw 'Ошибка тестового применения 002.' }
+    docker exec $migrationTestContainer psql -X --set=ON_ERROR_STOP=1 -U migration_test -d taskmanager_migration_test --file=/tmp/migrations/003_password_salt.sql
+    if ($LASTEXITCODE -ne 0) { throw 'Ошибка тестового применения 003.' }
 }
 finally {
     docker stop $migrationTestContainer
