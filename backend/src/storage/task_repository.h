@@ -61,8 +61,28 @@ enum class DeleteResult
     HasDependencies
 };
 
-// При HasDependencies внутри явно открытой транзакции нужен откат
+// Удаляем задачу и её связи вместе. В открытой транзакции используем точку сохранения
 DeleteResult deletePersonalTask(PGconn& connection, int id, int ownerId);
 DeleteResult deleteTeamTask(PGconn& connection, int id, int teamId);
+
+enum class StatusResult
+{
+    Updated,
+    Unchanged,
+    NotFound,
+    Blocked,
+    CompletedDependent
+};
+
+// Задачу возвращаем при Updated или Unchanged
+struct StatusChangeResult
+{
+    StatusResult result;
+    std::optional<StoredTask> task;
+};
+
+// Смена статуса выполняется в READ COMMITTED. В открытой транзакции блокировка остаётся до её завершения
+StatusChangeResult setPersonalTaskStatus(PGconn& connection, int id, int ownerId, bool status);
+StatusChangeResult setTeamTaskStatus(PGconn& connection, int id, int teamId, bool status);
 
 } // namespace storage
