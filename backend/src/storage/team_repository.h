@@ -3,6 +3,7 @@
 #include "postgres_connection.h"
 #include <optional>
 #include <string>
+#include <vector>
 
 namespace storage
 {
@@ -14,11 +15,20 @@ struct StoredTeam
     std::string code;
 };
 
+struct TeamMember
+{
+    int id;
+    std::string username;
+};
+
 // Код получаем готовым в нижнем регистре. Занятый код даёт std::nullopt
 std::optional<int> createTeam(PGconn& connection, const std::string& name, const std::string& code);
 
 std::optional<StoredTeam> findTeamById(PGconn& connection, int id);
 std::optional<StoredTeam> findTeamByCode(PGconn& connection, const std::string& code);
+
+// Получаем ID и логины участников команды
+std::vector<TeamMember> listTeamMembers(PGconn& connection, int teamId);
 
 enum class JoinResult
 {

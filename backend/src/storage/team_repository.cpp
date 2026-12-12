@@ -167,6 +167,31 @@ std::optional<StoredTeam> findTeamByCode(PGconn& connection, const std::string& 
     return readTeam(result.get());
 }
 
+std::vector<TeamMember> listTeamMembers(PGconn& connection, int teamId)
+{
+    if (teamId <= 0)
+    {
+        throw std::invalid_argument("Team ID must be positive.");
+    }
+
+    const std::string teamText = std::to_string(teamId);
+    const char* parameters[] = {teamText.c_str()};
+    QueryResult result = query(connection,
+        "SELECT id, username FROM public.users WHERE team_id = $1 ORDER BY username, id",
+        1, parameters);
+
+    // Заполняем список участников из результата запроса
+    std::vector<TeamMember> members;
+    for (int row = 0; row < PQntuples(result.get()); ++row)
+    {
+        TeamMember member;
+        member.id = std::stoi(PQgetvalue(result.get(), row, 0));
+        member.username = PQgetvalue(result.get(), row, 1);
+        members.push_back(member);
+    }
+    return members;
+}
+
 JoinTeamResult joinTeam(PGconn& connection, int userId, const std::string& code)
 {
     if (userId <= 0)
