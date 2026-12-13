@@ -14,13 +14,13 @@ struct TaskWorkspace {
     int count = 0;
     int next = 1;
 };
-TaskWorkspace active;
-std::map<int, TaskWorkspace> workspaces;
-int activeWorkspaceId = 0;
+thread_local TaskWorkspace active;
+thread_local std::map<int, TaskWorkspace> workspaces;
+thread_local int activeWorkspaceId = 0;
 } // namespace
-Task* tasks = active.data.get();
-int taskCount = 0;
-int nextId = 1;
+thread_local Task* tasks = active.data.get();
+thread_local int taskCount = 0;
+thread_local int nextId = 1;
 int currentOwnerId() {
     if (activeWorkspaceId > 0) {
         return activeWorkspaceId;

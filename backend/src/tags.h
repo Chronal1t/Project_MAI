@@ -17,3 +17,7 @@ HttpResponse handleTaskTags(const HttpRequest& req);
 void swapTagWorkspace(int id);
 void discardTagWorkspace(int id);
 std::string exportTaskTags(int taskId);
+
+#ifdef TASKMANAGER_POSTGRES
+void loadDatabaseTags();
+#endif

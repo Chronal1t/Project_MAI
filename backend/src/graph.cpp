@@ -1,3 +1,5 @@
+#include <stdexcept>
+#include "database.h"
 #include "graph.h"
 #include "tasks.h"
 #include "validation.h"
@@ -17,10 +19,10 @@ struct GraphWorkspace {
     std::unique_ptr<Edge[]> edges{new Edge[MAX_EDGES]};
     int count = 0;
 };
-GraphWorkspace active;
-map<int, GraphWorkspace> workspaces;
-auto& edges = active.edges;
-int& edgeCount = active.count;
+thread_local GraphWorkspace active;
+thread_local map<int, GraphWorkspace> workspaces;
+thread_local auto& edges = active.edges;
+thread_local int& edgeCount = active.count;
 
 // Список смежности в обе стороны; размер O(V+E), а не V^2.
 struct Graph {
@@ -335,6 +337,9 @@ HttpResponse handleDependencies(const HttpRequest& req) {
         if (pos < 0) {
             return makeErrorResponse(404, "Dependency not found");
         }
+#ifdef TASKMANAGER_POSTGRES
+        if (!storage::removeTaskDependency(database::connection(), database::scope(), a, b)) return makeErrorResponse(404, "Dependency not found");
+#endif
         edges[pos] = edges[--edgeCount];
         return json(edgeJson());
     }
@@ -347,6 +352,10 @@ HttpResponse handleDependencies(const HttpRequest& req) {
     if (!error.empty()) {
         return makeErrorResponse(409, error);
     }
+#ifdef TASKMANAGER_POSTGRES
+    auto result = storage::addTaskDependency(database::connection(), database::scope(), a, b);
+    if (result != storage::DependencyResult::Added) return makeErrorResponse(409, "Dependency rejected");
+#endif
     return json(edgeJson(), 201);
 }
 HttpResponse handleRecommendations(const HttpRequest& req) {
@@ -433,3 +442,12 @@ HttpResponse handleGraph(const HttpRequest& req) {
     }
     return json(result + "]}");
 }
+
+#ifdef TASKMANAGER_POSTGRES
+void loadDatabaseDependencies() {
+    auto rows = storage::listTaskDependencies(database::connection(), database::scope());
+    if (rows.size() > MAX_EDGES) throw std::runtime_error("Dependency limit exceeded in database");
+    edgeCount = 0;
+    for (const auto& edge : rows) edges[edgeCount++] = {edge.taskId, edge.dependsOnId};
+}
+#endif

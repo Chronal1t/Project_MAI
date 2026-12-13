@@ -2,7 +2,7 @@
 #include <string>
 #include <optional>
 
-// Модель приложения; при подключении БД используется адаптер StoredTask.
+// Модель приложения; записи PostgreSQL преобразуются из StoredTask.
 struct Task {
     int id;
     std::optional<int> ownerId;
@@ -15,11 +15,11 @@ struct Task {
 
 // Защитный предел на пользователя, память выделяется по мере роста.
 constexpr int MAX_TASKS = 50000;
-extern Task* tasks;
+extern thread_local Task* tasks;
 bool reserveTasks(int required);
 int currentOwnerId();
 std::optional<int> currentTeamId();
 void discardTaskWorkspace(int id);
 void swapTaskWorkspace(int ownerId);
-extern int taskCount;
-extern int nextId;
+extern thread_local int taskCount;
+extern thread_local int nextId;

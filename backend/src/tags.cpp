@@ -1,3 +1,5 @@
+#include <stdexcept>
+#include "database.h"
 #include "tags.h"
 #include "tasks.h"
 #include "validation.h"
@@ -23,13 +25,13 @@ struct TagWorkspace {
     std::unique_ptr<TaskTag[]> links{new TaskTag[MAX_TASK_TAGS]};
     int tagCount = 0, linkCount = 0, nextTagId = 1;
 };
-TagWorkspace active;
-map<int, TagWorkspace> workspaces;
-auto& tags = active.tags;
-auto& links = active.links;
-int& tagCount = active.tagCount;
-int& linkCount = active.linkCount;
-int& nextTagId = active.nextTagId;
+thread_local TagWorkspace active;
+thread_local map<int, TagWorkspace> workspaces;
+thread_local auto& tags = active.tags;
+thread_local auto& links = active.links;
+thread_local int& tagCount = active.tagCount;
+thread_local int& linkCount = active.linkCount;
+thread_local int& nextTagId = active.nextTagId;
 
 int tagIndex(int id) {
     for (int i = 0; i < tagCount; ++i) {
@@ -192,7 +194,13 @@ HttpResponse handleTags(const HttpRequest& req) {
         if (tagCount == MAX_TAGS || nextTagId == numeric_limits<int>::max()) {
             return makeErrorResponse(409, "Tag limit reached");
         }
+#ifdef TASKMANAGER_POSTGRES
+        auto id = storage::createTag(database::connection(), database::scope(), name);
+        if (!id) return makeErrorResponse(409, "Tag exists");
+        tags[tagCount++] = {*id, name};
+#else
         tags[tagCount++] = {nextTagId++, name};
+#endif
         return json(tagJson(tags[tagCount - 1]), 201);
     }
     if (!params.count("tagId") || !isValidId(params.at("tagId"))) {
@@ -203,6 +211,9 @@ HttpResponse handleTags(const HttpRequest& req) {
     if (index < 0) {
         return makeErrorResponse(404, "Tag not found");
     }
+#ifdef TASKMANAGER_POSTGRES
+    if (!storage::deleteTag(database::connection(), database::scope(), id)) return makeErrorResponse(404, "Tag not found");
+#endif
     // Удаляем связи, как ON DELETE CASCADE в PostgreSQL.
     for (int i = 0; i < linkCount;) {
         if (links[i].tagId == id) {
@@ -247,6 +258,9 @@ HttpResponse handleTaskTags(const HttpRequest& req) {
         if (index < 0) {
             return makeErrorResponse(404, "Task tag not found");
         }
+#ifdef TASKMANAGER_POSTGRES
+        if (!storage::removeTaskTag(database::connection(), database::scope(), taskId, tagId)) return makeErrorResponse(404, "Task tag not found");
+#endif
         links[index] = links[--linkCount];
         return json("{\"status\":\"ok\"}");
     }
@@ -256,6 +270,27 @@ HttpResponse handleTaskTags(const HttpRequest& req) {
     if (linkCount == MAX_TASK_TAGS) {
         return makeErrorResponse(409, "Task tag limit reached");
     }
+#ifdef TASKMANAGER_POSTGRES
+    auto result = storage::addTaskTag(database::connection(), database::scope(), taskId, tagId);
+    if (result != storage::TagLinkResult::Added) return makeErrorResponse(409, "Task tag rejected");
+#endif
     links[linkCount++] = {taskId, tagId};
     return json("{\"status\":\"ok\"}", 201);
 }
+
+#ifdef TASKMANAGER_POSTGRES
+void loadDatabaseTags() {
+    auto tagsFromDb = storage::listTags(database::connection(), database::scope());
+    auto linksFromDb = storage::listTaskTags(database::connection(), database::scope());
+    if (tagsFromDb.size() > MAX_TAGS || linksFromDb.size() > MAX_TASK_TAGS) throw std::runtime_error("Tag limit exceeded in database");
+    tagCount = 0; linkCount = 0; nextTagId = 1;
+    for (const auto& tag : tagsFromDb) {
+        tags[tagCount++] = {tag.id, tag.name};
+        if (tag.id >= nextTagId) {
+            if (tag.id == numeric_limits<int>::max()) throw std::runtime_error("Tag ID limit reached");
+            nextTagId = tag.id + 1;
+        }
+    }
+    for (const auto& link : linksFromDb) links[linkCount++] = {link.taskId, link.tagId};
+}
+#endif

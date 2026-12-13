@@ -1,3 +1,5 @@
+#include <stdexcept>
+#include "database.h"
 #include "auth_internal.h"
 #include "tasks.h"
 #include "tags.h"
@@ -8,6 +10,7 @@
 using namespace std;
 
 namespace auth_internal {
+#ifndef TASKMANAGER_POSTGRES
 struct Team {
     int id;
     string name;
@@ -15,9 +18,14 @@ struct Team {
 };
 static map<int, Team> teams;
 static int nextTeamId = 1;
+#endif
 
 bool teamExists(int id) {
+#ifdef TASKMANAGER_POSTGRES
+    return storage::findTeamById(database::connection(), id).has_value();
+#else
     return teams.count(id) != 0;
+#endif
 }
 
 // Команды и личные области используют разные ключи: -teamId и +userId.
@@ -25,10 +33,23 @@ static string teamJson(const User& user) {
     if (!user.teamId) {
         return "{\"team\":null}";
     }
+#ifdef TASKMANAGER_POSTGRES
+    auto stored = storage::findTeamById(database::connection(), user.teamId);
+    if (!stored) throw std::runtime_error("Team not found");
+    const auto& team = *stored;
+#else
     const Team& team = teams.at(user.teamId);
+#endif
     string result = "{\"team\":{\"id\":" + to_string(team.id) + ",\"name\":\"" +
                     escapeJson(team.name) + "\",\"code\":\"" + team.code + "\",\"members\":[";
     bool first = true;
+#ifdef TASKMANAGER_POSTGRES
+    for (const auto& member : storage::listTeamMembers(database::connection(), team.id)) {
+        if (!first) result += ',';
+        first = false;
+        result += userJson(member.id, member.username);
+    }
+#else
     for (const auto& entry : users) {
         if (entry.second.teamId == team.id) {
             if (!first) {
@@ -38,6 +59,7 @@ static string teamJson(const User& user) {
             result += userJson(entry.second.id, entry.second.name);
         }
     }
+    #endif
     return result + "]}}";
 }
 static HttpResponse leaveTeam(User& user, const map<string, string>& params) {
@@ -48,6 +70,9 @@ static HttpResponse leaveTeam(User& user, const map<string, string>& params) {
         return makeErrorResponse(409, "Team changed");
     }
     int id = user.teamId;
+#ifdef TASKMANAGER_POSTGRES
+    if (storage::leaveTeam(database::connection(), user.id, id) != storage::LeaveResult::Left) return makeErrorResponse(409, "Team changed");
+#else
     bool last = true;
     for (const auto& entry : users) {
         if (entry.second.id != user.id && entry.second.teamId == id) {
@@ -69,6 +94,7 @@ static HttpResponse leaveTeam(User& user, const map<string, string>& params) {
         discardGraphWorkspace(-id);
         teams.erase(id);
     }
+    #endif
     user.teamId = 0;
     return json(teamJson(user));
 }
@@ -77,6 +103,21 @@ static HttpResponse createTeam(User& user, const map<string, string>& params) {
     if (!params.count("name") || !isValidTitle(params.at("name"))) {
         return makeErrorResponse(400, "Invalid team name");
     }
+#ifdef TASKMANAGER_POSTGRES
+    auto& db = database::connection();
+    Bytes random{};
+    for (int i = 0; i < 10; ++i) {
+        if (!randomBytes(random)) return makeErrorResponse(500, "Random generator failed");
+        string code = tokenString(random).substr(0, 24);
+        auto id = storage::createTeam(db, params.at("name"), code);
+        if (!id) continue;
+        auto joined = storage::joinTeam(db, user.id, code);
+        if (joined.result != storage::JoinResult::Joined) return makeErrorResponse(409, "Team changed");
+        user.teamId = *id;
+        return json(teamJson(user), 201);
+    }
+    return makeErrorResponse(500, "Cannot generate team code");
+#else
     if (nextTeamId == std::numeric_limits<int>::max()) {
         return makeErrorResponse(409, "Team limit reached");
     }
@@ -100,6 +141,7 @@ static HttpResponse createTeam(User& user, const map<string, string>& params) {
     teams.emplace(team.id, team);
     user.teamId = nextTeamId++;
     return json(teamJson(user), 201);
+#endif
 }
 
 static HttpResponse joinTeam(User& user, const map<string, string>& params) {
@@ -110,12 +152,21 @@ static HttpResponse joinTeam(User& user, const map<string, string>& params) {
     if (code.size() != 24 || code.find_first_not_of("0123456789abcdef") != string::npos) {
         return makeErrorResponse(400, "Invalid team code");
     }
+#ifdef TASKMANAGER_POSTGRES
+    auto result = storage::joinTeam(database::connection(), user.id, code);
+    if (result.result == storage::JoinResult::Joined && result.team) {
+        user.teamId = result.team->id;
+        return json(teamJson(user));
+    }
+    if (result.result == storage::JoinResult::AlreadyInTeam) return makeErrorResponse(409, "Already in a team");
+#else
     for (const auto& entry : teams) {
         if (entry.second.code == code) {
             user.teamId = entry.first;
             return json(teamJson(user));
         }
     }
+    #endif
     return makeErrorResponse(404, "Team not found");
 }
 
@@ -181,6 +232,10 @@ HttpResponse assignTask(const User& user, const HttpRequest& req) {
             return makeErrorResponse(403, "Not a team member");
         }
     }
+#ifdef TASKMANAGER_POSTGRES
+    auto assigned = storage::assignTeamTask(database::connection(), task->id, user.teamId, id);
+    if (assigned.result != storage::AssignResult::Updated) return makeErrorResponse(403, "Assignment rejected");
+#endif
     if (id == 0) {
         task->ownerId.reset();
     } else {

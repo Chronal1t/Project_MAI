@@ -8,7 +8,7 @@
 #include <windows.h>
 #include <bcrypt.h>
 #else
-// Только для тестирования переносимой части на Linux.
+// На Linux используется OpenSSL, на Windows — BCrypt.
 #include <openssl/evp.h>
 #include <openssl/rand.h>
 #endif

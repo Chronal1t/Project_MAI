@@ -14,3 +14,7 @@ HttpResponse handleGraph(const HttpRequest& req);
 void swapGraphWorkspace(int id);
 void discardGraphWorkspace(int id);
 std::string exportTaskDependencies(int id, bool jsonFormat);
+
+#ifdef TASKMANAGER_POSTGRES
+void loadDatabaseDependencies();
+#endif

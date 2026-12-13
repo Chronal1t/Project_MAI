@@ -10,7 +10,7 @@ public:
 
     void add(const std::string& method, const std::string& path, Handler handler);
     void addPrefix(const std::string& method, const std::string& prefix, Handler handler);
-    HttpResponse dispatch(const HttpRequest& req);
+    HttpResponse dispatch(const HttpRequest& req) const;
 
 private:
     std::map<std::string, Handler> routes;

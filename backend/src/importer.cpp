@@ -1,3 +1,4 @@
+#include "database.h"
 #include "importer.h"
 #include "tasks.h"
 #include "validation.h"
@@ -495,7 +496,7 @@ HttpResponse handleImportTasks(const HttpRequest& req) {
     }
     ImportCheckpoint checkpoint{taskCount, nextId, tagImportCheckpoint()};
     int oldId = checkpoint.oldId;
-    // В однопоточном сервере промежуточные записи недоступны другим запросам.
+    // Промежуточные записи доступны только текущему запросу.
     for (int i = 0; i < count; ++i) {
         batch.pending[i].id = nextId++;
         tasks[taskCount++] = std::move(batch.pending[i]);
@@ -503,6 +504,17 @@ HttpResponse handleImportTasks(const HttpRequest& req) {
     std::unique_ptr<ImportedDependency[]> dependencies(new ImportedDependency[10000]);
     std::unique_ptr<int[]> dependencyRecords(new int[10000]);
     int dependencyCount = 0;
+#ifdef TASKMANAGER_POSTGRES
+    storage::ArrayList<storage::ImportTask> records;
+    records.reserve(count);
+    for (int i = 0; i < count; ++i) {
+        const Task& task = tasks[checkpoint.oldCount + i];
+        storage::ImportTask item;
+        item.sourceId = oldId + i; item.name = task.name; item.priority = task.priority;
+        item.status = task.status; item.deadline = task.deadline.value_or("");
+        records.push_back(item);
+    }
+#endif
     for (int i = 0; i < count; ++i) {
         for (const string field : {"tags", "dependsOn"}) {
             bool jsonTags = field == "tags" && batch.records[i].count("tagsJson");
@@ -519,6 +531,9 @@ HttpResponse handleImportTasks(const HttpRequest& req) {
                     if (!isValidTitle(item)) {
                         return rollbackImport(checkpoint, i, "Invalid import file");
                     }
+#ifdef TASKMANAGER_POSTGRES
+                    records[i].tags.push_back(item);
+#endif
                     if (!importTaskTag(oldId + i, item)) {
                         return rollbackImport(checkpoint, i, "Tag limit reached", 409);
                     }
@@ -529,6 +544,9 @@ HttpResponse handleImportTasks(const HttpRequest& req) {
                     if (dependencyCount == 10000) {
                         return rollbackImport(checkpoint, i, "Dependency limit reached", 409);
                     }
+#ifdef TASKMANAGER_POSTGRES
+                    records[i].dependsOnIds.push_back(fileIds.at(stoi(item)));
+#endif
                     dependencies[dependencyCount] = {oldId + i, fileIds.at(stoi(item))};
                     dependencyRecords[dependencyCount++] = i;
                 }
@@ -545,6 +563,10 @@ HttpResponse handleImportTasks(const HttpRequest& req) {
         return rollbackImport(checkpoint, badIndex < 0 ? -1 : dependencyRecords[badIndex], error,
                               409);
     }
+#ifdef TASKMANAGER_POSTGRES
+    auto result = storage::importTasks(database::connection(), database::scope(), records);
+    if (!result.success) return rollbackImport(checkpoint, result.record - 1, result.message, 409);
+#endif
     HttpResponse res;
     res.statusCode = 201;
     res.contentType = "application/json";

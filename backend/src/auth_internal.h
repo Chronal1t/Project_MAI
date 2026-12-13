@@ -3,6 +3,7 @@
 #include <array>
 #include <chrono>
 #include <map>
+#include <mutex>
 #include <string>
 
 namespace auth_internal {
@@ -19,8 +20,9 @@ struct User {
     int teamId = 0;
 };
 
-// Состояние пользователей и команд пока находится в оперативной памяти.
+// Оперативное хранилище пользователей используется только модульными тестами без БД.
 extern std::map<std::string, User> users;
+extern std::mutex sessionMutex;
 User* userById(int id);
 
 bool randomBytes(Bytes& bytes);

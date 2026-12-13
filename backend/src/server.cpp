@@ -4,6 +4,15 @@
 
 using namespace std;
 
+static bool setTimeout(SOCKET client, int option, long milliseconds) {
+#ifdef _WIN32
+    DWORD timeout = static_cast<DWORD>(milliseconds);
+#else
+    timeval timeout{milliseconds / 1000, (milliseconds % 1000) * 1000};
+#endif
+    return setsockopt(client, SOL_SOCKET, option, reinterpret_cast<const char*>(&timeout), sizeof(timeout)) != SOCKET_ERROR;
+}
+
 // Конструктор
 SocketServer::SocketServer(int p) {
     port = p;
@@ -19,13 +28,15 @@ bool SocketServer::start() {
     if (initialized) {
         return false;
     }
-    if (port < 1 || port > 65535) {
+    if (port < 0 || port > 65535) {
         return false;
     }
+    #ifdef _WIN32
     WSADATA wsaData;
     if (WSAStartup(MAKEWORD(2, 2), &wsaData) != 0) {
         return false;
     }
+    #endif
     initialized = true;
 
     serverSocket = socket(AF_INET, SOCK_STREAM, 0);
@@ -34,6 +45,10 @@ bool SocketServer::start() {
         return false;
     }
 
+#ifndef _WIN32
+    int reuse = 1;
+    setsockopt(serverSocket, SOL_SOCKET, SO_REUSEADDR, &reuse, sizeof(reuse));
+#endif
     sockaddr_in serverAddr{};
     serverAddr.sin_family = AF_INET;
     serverAddr.sin_addr.s_addr = htonl(INADDR_LOOPBACK);
@@ -42,6 +57,17 @@ bool SocketServer::start() {
     if (bind(serverSocket, (sockaddr*)&serverAddr, sizeof(serverAddr)) == SOCKET_ERROR) {
         stop();
         return false;
+    }
+    if (port == 0) {
+#ifdef _WIN32
+        int length = sizeof(serverAddr);
+#else
+        socklen_t length = sizeof(serverAddr);
+#endif
+        if (getsockname(serverSocket, reinterpret_cast<sockaddr*>(&serverAddr), &length) == SOCKET_ERROR) {
+            stop(); return false;
+        }
+        port = ntohs(serverAddr.sin_port);
     }
     if (listen(serverSocket, SOMAXCONN) == SOCKET_ERROR) {
         stop();
@@ -60,9 +86,17 @@ SOCKET SocketServer::acceptClient() {
     // Периодически возвращаем управление main(), чтобы Ctrl+C мог завершить цикл.
     fd_set readSet;
     FD_ZERO(&readSet);
+#ifndef _WIN32
+    if (serverSocket >= FD_SETSIZE) return INVALID_SOCKET;
+#endif
     FD_SET(serverSocket, &readSet);
     timeval wait{0, 250000};
-    if (select(0, &readSet, nullptr, nullptr, &wait) <= 0) {
+#ifdef _WIN32
+    int descriptors = 0;
+#else
+    int descriptors = serverSocket + 1;
+#endif
+    if (select(descriptors, &readSet, nullptr, nullptr, &wait) <= 0) {
         return INVALID_SOCKET;
     }
     SOCKET clientSocket = accept(serverSocket, nullptr, nullptr);
@@ -71,13 +105,7 @@ SOCKET SocketServer::acceptClient() {
         return INVALID_SOCKET;
     }
 
-    DWORD timeout = 5000;
-
-    if (setsockopt(clientSocket, SOL_SOCKET, SO_RCVTIMEO, reinterpret_cast<const char*>(&timeout),
-                   sizeof(timeout)) == SOCKET_ERROR ||
-        setsockopt(clientSocket, SOL_SOCKET, SO_SNDTIMEO, reinterpret_cast<const char*>(&timeout),
-                   sizeof(timeout)) == SOCKET_ERROR) {
-
+    if (!setTimeout(clientSocket, SO_RCVTIMEO, 5000) || !setTimeout(clientSocket, SO_SNDTIMEO, 5000)) {
         closesocket(clientSocket);
         return INVALID_SOCKET;
     }
@@ -99,9 +127,7 @@ static int receiveBefore(SOCKET client, char* buffer, int size,
     if (remaining <= 0) {
         return SOCKET_ERROR;
     }
-    DWORD timeout = static_cast<DWORD>(remaining);
-    if (setsockopt(client, SOL_SOCKET, SO_RCVTIMEO, reinterpret_cast<const char*>(&timeout),
-                   sizeof(timeout)) == SOCKET_ERROR) {
+    if (!setTimeout(client, SO_RCVTIMEO, static_cast<long>(remaining))) {
         return SOCKET_ERROR;
     }
     return recv(client, buffer, size, 0);
@@ -165,9 +191,7 @@ void SocketServer::sendResponse(SOCKET clientSocket, const HttpResponse& res) {
         if (timeLeft <= 0) {
             break;
         }
-        DWORD timeout = static_cast<DWORD>(timeLeft);
-        if (setsockopt(clientSocket, SOL_SOCKET, SO_SNDTIMEO,
-                       reinterpret_cast<const char*>(&timeout), sizeof(timeout)) == SOCKET_ERROR) {
+        if (!setTimeout(clientSocket, SO_SNDTIMEO, static_cast<long>(timeLeft))) {
             break;
         }
 
@@ -175,7 +199,11 @@ void SocketServer::sendResponse(SOCKET clientSocket, const HttpResponse& res) {
 
         bytesSend = static_cast<int>(remaining > CHUNK_SIZE ? CHUNK_SIZE : remaining);
 
+#ifdef _WIN32
         bytesSend = send(clientSocket, response.c_str() + totalSent, bytesSend, 0);
+#else
+        bytesSend = send(clientSocket, response.c_str() + totalSent, bytesSend, MSG_NOSIGNAL);
+#endif
 
         if (bytesSend <= 0) {
             break;
@@ -194,7 +222,9 @@ void SocketServer::stop() {
         serverSocket = INVALID_SOCKET;
     }
     if (initialized) {
+#ifdef _WIN32
         WSACleanup();
+#endif
         initialized = false;
     }
 }

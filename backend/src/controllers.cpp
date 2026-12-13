@@ -1,3 +1,4 @@
+#include "database.h"
 #include "controllers.h"
 #include "tasks.h"
 #include "validation.h"
@@ -245,6 +246,10 @@ HttpResponse handlePostTasks(const HttpRequest& req) {
     task.teamId = currentTeamId();
     task.ownerId = task.teamId ? nullopt : optional<int>(currentOwnerId());
     task.status = false;
+#ifdef TASKMANAGER_POSTGRES
+    auto area = database::scope();
+    task.id = storage::createTask(database::connection(), {area.ownerId, area.teamId, task.name, task.priority, task.deadline.value_or("")});
+#endif
     tasks[taskCount++] = task;
     return jsonResponse(getTaskJson(task), 201);
 }
@@ -276,6 +281,14 @@ HttpResponse handlePutTask(const HttpRequest& req) {
     if (validation.statusCode != 200) {
         return validation;
     }
+#ifdef TASKMANAGER_POSTGRES
+    auto area = database::scope();
+    auto& db = database::connection();
+    auto row = area.teamId ? storage::updateTeamTask(db, id, area.teamId, updated.name, updated.priority, updated.deadline.value_or(""))
+                           : storage::updatePersonalTask(db, id, area.ownerId, updated.name, updated.priority, updated.deadline.value_or(""));
+    if (!row) return makeErrorResponse(404, "Task not found");
+    updated = database::toTask(*row);
+#endif
     *task = updated;
     return jsonResponse(getTaskJson(*task));
 }
@@ -311,6 +324,13 @@ HttpResponse handlePatchTaskStatus(const HttpRequest& req) {
         if (!done && !canReopenTask(id)) {
             return makeErrorResponse(409, "Completed dependent task");
         }
+#ifdef TASKMANAGER_POSTGRES
+        auto area = database::scope();
+        auto& db = database::connection();
+        auto result = area.teamId ? storage::setTeamTaskStatus(db, id, area.teamId, done)
+                                  : storage::setPersonalTaskStatus(db, id, area.ownerId, done);
+        if (!result.task) return makeErrorResponse(409, "Task status rejected");
+#endif
         task->status = done;
     }
     return jsonResponse(getTaskJson(*task));
@@ -324,6 +344,12 @@ HttpResponse handleDeleteTask(const HttpRequest& req) {
     if (!deleteTaskById(id)) {
         return makeErrorResponse(404, "Task not found");
     }
+#ifdef TASKMANAGER_POSTGRES
+    auto area = database::scope();
+    auto& db = database::connection();
+    auto result = area.teamId ? storage::deleteTeamTask(db, id, area.teamId) : storage::deletePersonalTask(db, id, area.ownerId);
+    if (result != storage::DeleteResult::Deleted) return makeErrorResponse(409, "Task deletion rejected");
+#endif
     removeTaskDependencies(id);
     removeTaskTags(id);
     return jsonResponse("{\"status\":\"ok\"}");

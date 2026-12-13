@@ -1,3 +1,4 @@
+#include "database.h"
 #include "auth_internal.h"
 #include "tasks.h"
 
@@ -10,7 +11,17 @@ struct Session {
     Clock::time_point expires;
 };
 static map<string, Session> sessions;
+#ifndef TASKMANAGER_POSTGRES
 constexpr int MAX_USERS = 100;
+#else
+struct LoginAttempts { int failures = 0; Clock::time_point lockedUntil{}; };
+static map<int, LoginAttempts> attempts;
+static bool readHex(const string& text, Bytes& bytes) {
+    if (text.size() != 64 || text.find_first_not_of("0123456789abcdef") != string::npos) return false;
+    for (size_t i = 0; i < bytes.size(); ++i) bytes[i] = static_cast<unsigned char>(stoi(text.substr(i * 2, 2), nullptr, 16));
+    return true;
+}
+#endif
 
 static string sessionToken(const HttpRequest& req) {
     string cookie = req.getHeader("Cookie"), token;
@@ -100,6 +111,14 @@ static bool credentials(const HttpRequest& req, string& username, string& passwo
 // Регистрация: создаём пользователя, затем выдаём сессию.
 static HttpResponse registerUser(const HttpRequest& req, const string& username,
                                  const string& password) {
+#ifdef TASKMANAGER_POSTGRES
+    User user{}; user.name = username;
+    if (!randomBytes(user.salt) || !derive(password, user.salt, user.hash)) return makeErrorResponse(500, "Password hashing failed");
+    auto id = storage::createUser(database::connection(), username, tokenString(user.hash), tokenString(user.salt));
+    if (!id) return makeErrorResponse(409, "Username exists");
+    user.id = *id;
+    return issueSession(user, req, 201);
+#else
     auto it = users.find(username);
     if (it != users.end()) {
         return makeErrorResponse(409, "Username exists");
@@ -119,11 +138,33 @@ static HttpResponse registerUser(const HttpRequest& req, const string& username,
         users.erase(inserted);
     }
     return res;
+#endif
 }
 
 // Вход: проверяем блокировку и хеш пароля, не раскрывая существование логина.
 static HttpResponse loginUser(const HttpRequest& req, const string& username,
                               const string& password) {
+#ifdef TASKMANAGER_POSTGRES
+    auto row = storage::findUserByUsername(database::connection(), username);
+    if (row && attempts[row->id].lockedUntil > Clock::now()) return makeErrorResponse(429, "Too many attempts");
+    User user{};
+    bool valid = false;
+    if (row && row->passwordSalt) {
+        valid = readHex(*row->passwordSalt, user.salt) && readHex(row->passwordHash, user.hash);
+    }
+    Bytes hash{};
+    if (!derive(password, user.salt, hash)) return makeErrorResponse(500, "Password hashing failed");
+    if (!valid || !equal(hash, user.hash)) {
+        if (row) {
+            auto& attempt = attempts[row->id];
+            if (++attempt.failures >= 5) { attempt.failures = 0; attempt.lockedUntil = Clock::now() + chrono::seconds(30); }
+        }
+        return makeErrorResponse(401, "Invalid username or password");
+    }
+    attempts.erase(row->id);
+    user.id = row->id; user.name = row->username; user.teamId = row->teamId;
+    return issueSession(user, req, 200);
+#else
     auto it = users.find(username);
     if (it != users.end() && it->second.lockedUntil > Clock::now()) {
         return makeErrorResponse(429, "Too many attempts");
@@ -147,6 +188,7 @@ static HttpResponse loginUser(const HttpRequest& req, const string& username,
     }
     it->second.failures = 0;
     return issueSession(it->second, req, 200);
+#endif
 }
 
 HttpResponse authRoute(const HttpRequest& req) {

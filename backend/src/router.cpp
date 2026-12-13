@@ -10,7 +10,7 @@ void Router::addPrefix(const string& method, const string& prefix, Handler handl
     prefixes[method + " " + prefix] = handler;
 }
 
-HttpResponse Router::dispatch(const HttpRequest& req) {
+HttpResponse Router::dispatch(const HttpRequest& req) const {
     string key = req.method + " " + req.path;
     auto exact = routes.find(key);
     if (exact != routes.end()) {
